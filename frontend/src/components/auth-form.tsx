@@ -1,6 +1,6 @@
 "use client";
 
-import { m } from "framer-motion";
+import { m, useAnimationControls } from "framer-motion";
 import { ArrowRight, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -18,7 +18,8 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const params = useSearchParams();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [shakeKey, setShakeKey] = useState(0);
+  // Shake via animation controls (re-keying would remount the form and wipe its fields)
+  const shakeControls = useAnimationControls();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -38,7 +39,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             : err.message
           : "Network error";
       setError(msg);
-      setShakeKey((k) => k + 1);
+      void shakeControls.start(shake);
     } finally {
       setBusy(false);
     }
@@ -57,7 +58,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           </p>
         </m.div>
         <m.div variants={fadeUp}>
-          <m.div key={shakeKey} animate={shakeKey ? shake : undefined}>
+          <m.div animate={shakeControls}>
             <Card className="p-6">
               <form onSubmit={onSubmit} className="space-y-4" noValidate>
                 {mode === "signup" && (

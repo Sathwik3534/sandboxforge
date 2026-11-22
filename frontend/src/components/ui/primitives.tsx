@@ -133,7 +133,7 @@ export function NumberTicker({
     return () => ctl.stop();
   }, [inView, value, reduce, duration, mv]);
   return (
-    <m.span ref={ref} className={cn("tabular-nums", className)}>
+    <m.span ref={ref} className={cn("tabular-nums", className)} aria-label={`${value}${suffix}`}>
       {text}
     </m.span>
   );

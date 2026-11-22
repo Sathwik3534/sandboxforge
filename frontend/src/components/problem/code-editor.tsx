@@ -113,7 +113,6 @@ export function CodeEditor({
       vimRef.current?.dispose();
       vimRef.current = null;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vim]);
 
   return (
