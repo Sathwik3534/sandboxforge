@@ -1,0 +1,15 @@
+# Benchmark override: lift per-user/IP abuse limits so the load generator
+# measures the judge, not the rate limiter.
+#   docker compose -f docker-compose.yml -f docker-compose.bench.yml up -d --scale worker=4
+services:
+  api:
+    environment:
+      SF_SUBMIT_RATE_PER_MIN: "100000"
+      SF_RUN_RATE_PER_MIN: "100000"
+      SF_IP_RATE_PER_MIN: "100000"
+      SF_AUTH_RATE_PER_MIN: "100000"
+      SF_MAX_CONCURRENT_PER_USER: "1000"
+      SF_DUPLICATE_WINDOW_S: "1"
+  worker:
+    environment:
+      SF_WORKER_CONCURRENCY: "2"

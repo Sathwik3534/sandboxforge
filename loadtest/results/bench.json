@@ -1,0 +1,46 @@
+[
+  {
+    "workers": 1,
+    "slots": 2,
+    "submissions": 48,
+    "wall_s": 93.16,
+    "throughput_per_s": 0.515,
+    "tests_per_s": 3.61,
+    "p50_s": 47.67,
+    "p95_s": 87.25,
+    "accepted": 48
+  },
+  {
+    "workers": 2,
+    "slots": 4,
+    "submissions": 48,
+    "wall_s": 53.86,
+    "throughput_per_s": 0.891,
+    "tests_per_s": 6.24,
+    "p50_s": 29.17,
+    "p95_s": 51.97,
+    "accepted": 48
+  },
+  {
+    "workers": 3,
+    "slots": 6,
+    "submissions": 48,
+    "wall_s": 40.49,
+    "throughput_per_s": 1.186,
+    "tests_per_s": 8.3,
+    "p50_s": 22.83,
+    "p95_s": 38.35,
+    "accepted": 48
+  },
+  {
+    "workers": 4,
+    "slots": 8,
+    "submissions": 48,
+    "wall_s": 36.09,
+    "throughput_per_s": 1.33,
+    "tests_per_s": 9.31,
+    "p50_s": 20.48,
+    "p95_s": 33.98,
+    "accepted": 48
+  }
+]

@@ -1,0 +1,39 @@
+# Single-origin deployment: https://{$SF_DOMAIN}/api/* -> FastAPI, everything else -> Next.js.
+# Same origin means cookies, CSRF and CSP stay simple. Caddy obtains and renews
+# TLS certificates automatically.
+{
+	email {$ACME_EMAIL}
+}
+
+{$SF_DOMAIN} {
+	encode zstd gzip
+
+	# never expose internal metrics to the internet (Prometheus scrapes api:8000 directly)
+	@internal path /api/metrics /api/queue/stats /api/docs* /api/openapi.json
+	respond @internal 404
+
+	handle_path /api/* {
+		request_body {
+			max_size 64MB
+		}
+		reverse_proxy api:8000 {
+			# Server-Sent Events: stream immediately, no buffering
+			flush_interval -1
+			header_up X-Request-ID {http.request.uuid}
+		}
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		-Server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

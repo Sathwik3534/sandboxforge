@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" font-family="Inter,system-ui,sans-serif" font-size="12">
+<defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
+<rect width="640" height="300" rx="14" fill="#0c0c12"/>
+<text x="50" y="28" fill="#eeeef2" font-size="14" font-weight="600">Scaling 1 → 4 workers</text>
+<text x="590" y="28" fill="#a3a3b2" text-anchor="end">bars: submissions/s · line: p95 verdict latency (s)</text>
+<rect x="77.0" y="185.5" width="81.0" height="64.5" rx="6" fill="url(#g)"/>
+<text x="117.5" y="179.5" fill="#eeeef2" text-anchor="middle">0.515/s</text>
+<text x="117.5" y="268" fill="#a3a3b2" text-anchor="middle">1 worker</text>
+<rect x="212.0" y="138.3" width="81.0" height="111.7" rx="6" fill="url(#g)"/>
+<text x="252.5" y="132.3" fill="#eeeef2" text-anchor="middle">0.891/s</text>
+<text x="252.5" y="268" fill="#a3a3b2" text-anchor="middle">2 workers</text>
+<rect x="347.0" y="101.4" width="81.0" height="148.6" rx="6" fill="url(#g)"/>
+<text x="387.5" y="95.4" fill="#eeeef2" text-anchor="middle">1.186/s</text>
+<text x="387.5" y="268" fill="#a3a3b2" text-anchor="middle">3 workers</text>
+<rect x="482.0" y="83.3" width="81.0" height="166.7" rx="6" fill="url(#g)"/>
+<text x="522.5" y="77.3" fill="#eeeef2" text-anchor="middle">1.33/s</text>
+<text x="522.5" y="268" fill="#a3a3b2" text-anchor="middle">4 workers</text>
+<polyline fill="none" stroke="#fb7185" stroke-width="2.5" points="117.5,83.3 252.5,150.7 387.5,176.7 522.5,185.1"/>
+<circle cx="117.5" cy="83.3" r="4" fill="#fb7185"/><text x="125.5" y="87.3" fill="#fb7185">87.25s</text>
+<circle cx="252.5" cy="150.7" r="4" fill="#fb7185"/><text x="260.5" y="154.7" fill="#fb7185">51.97s</text>
+<circle cx="387.5" cy="176.7" r="4" fill="#fb7185"/><text x="395.5" y="180.7" fill="#fb7185">38.35s</text>
+<circle cx="522.5" cy="185.1" r="4" fill="#fb7185"/><text x="530.5" y="189.1" fill="#fb7185">33.98s</text>
+</svg>

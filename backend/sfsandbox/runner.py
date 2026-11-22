@@ -17,6 +17,7 @@ import threading
 import time
 import uuid
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Literal
@@ -97,11 +98,14 @@ class DockerRunner(Runner):
         owner: str | None = None,
         seccomp_profile: Path | None = SECCOMP_PROFILE,
         startup_grace_s: float = 20.0,
+        observer: Callable[[str, float], None] | None = None,
     ) -> None:
         self.docker = docker_bin or shutil.which("docker") or "docker"
         self.owner = owner or f"local-{os.getpid()}"
         self.seccomp_profile = seccomp_profile
         self.startup_grace_s = startup_grace_s
+        #: optional metrics hook: observer(mode, seconds) per container lifecycle
+        self.observer = observer
 
     # ------------------------------------------------------------------ argv
     def build_argv(
@@ -149,8 +153,9 @@ class DockerRunner(Runner):
             "--hostname", "sandbox",
             "--log-driver", "none",                      # nothing persisted by dockerd
             "--stop-timeout", "1",
+            # (the /tmp below is the sandbox's own tmpfs, not a host temp dir)
             "--tmpfs", f"/work:rw,exec,nosuid,nodev,size={lim.scratch_mb}m,uid={SANDBOX_UID},gid={SANDBOX_UID},mode=0755",
-            "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777",  # noqa: S108 - the sandbox's own /tmp
+            "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777",  # noqa: S108  # nosec B108
             "--tmpfs", f"/sf:rw,noexec,nosuid,nodev,size={sf_mb}m,mode=0700",
         ]
         # fmt: on
@@ -261,6 +266,8 @@ class DockerRunner(Runner):
         for t in threads:
             t.join(timeout=10)
         elapsed = time.perf_counter() - t0
+        if self.observer is not None:
+            self.observer(mode, elapsed)
 
         if timed_out or overflow.is_set() or proc.returncode != 0:
             self._kill(name)  # belt and braces; --rm normally removes it

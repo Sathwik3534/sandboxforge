@@ -11,6 +11,7 @@ from prometheus_client import start_http_server
 
 from app.core.config import get_settings
 from app.core.logging import configure_logging
+from app.core.metrics import SANDBOX_EXEC
 from app.core.redis import get_redis
 from sfsandbox import Judge, load_languages, make_runner
 from sfsandbox.__main__ import build_images
@@ -38,7 +39,9 @@ async def amain() -> None:
     s = get_settings()
     configure_logging("worker", json=s.env != "development")
     name = socket.gethostname()
-    runner = make_runner(s.runner, owner=name)
+    runner = make_runner(
+        s.runner, owner=name, observer=lambda mode, secs: SANDBOX_EXEC.labels(mode).observe(secs)
+    )
     # Orphan reaper on start: anything this worker owned before a crash/restart.
     reaped = await asyncio.to_thread(runner.reap_orphans)
     log.info("startup reap", reaped=reaped)
