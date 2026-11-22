@@ -1,0 +1,105 @@
+name: sandboxforge
+
+x-backend-env: &backend-env
+  SF_ENV: ${SF_ENV:-development}
+  SF_JWT_SECRET: ${SF_JWT_SECRET:-dev-only-insecure-secret-change-me-please-0123456789}
+  SF_DATABASE_URL: ${SF_DATABASE_URL:-postgresql+asyncpg://sandboxforge:sandboxforge@postgres:5432/sandboxforge}
+  SF_REDIS_URL: ${SF_REDIS_URL:-redis://redis:6379/0}
+  SF_FRONTEND_ORIGIN: ${SF_FRONTEND_ORIGIN:-http://localhost:3000}
+  SF_COOKIE_SECURE: ${SF_COOKIE_SECURE:-false}
+  SF_ADMIN_EMAIL: ${SF_ADMIN_EMAIL:-admin@sandboxforge.dev}
+  SF_ADMIN_PASSWORD: ${SF_ADMIN_PASSWORD:-admin-password-change-me}
+  SF_MAX_CONCURRENT_PER_USER: ${SF_MAX_CONCURRENT_PER_USER:-2}
+  SF_SUBMIT_RATE_PER_MIN: ${SF_SUBMIT_RATE_PER_MIN:-12}
+  SF_RUN_RATE_PER_MIN: ${SF_RUN_RATE_PER_MIN:-30}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sandboxforge}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sandboxforge}
+      POSTGRES_DB: ${POSTGRES_DB:-sandboxforge}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-sandboxforge}"]
+      interval: 3s
+      retries: 20
+    ports: ["127.0.0.1:5432:5432"]
+
+  redis:
+    image: redis:7.4-alpine
+    # noeviction: the job queue must never be silently evicted under memory pressure
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+    ports: ["127.0.0.1:6379:6379"]
+
+  migrate:
+    build: { context: ./backend, dockerfile: Dockerfile.api }
+    environment: *backend-env
+    command: ["sh", "-c", "alembic upgrade head && python -m scripts.seed"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    build: { context: ./backend, dockerfile: Dockerfile.api }
+    environment: *backend-env
+    ports: ["8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  worker:
+    build: { context: ./backend, dockerfile: Dockerfile.worker }
+    environment:
+      <<: *backend-env
+      SF_RUNNER: ${SF_RUNNER:-docker}
+      SF_WORKER_CONCURRENCY: ${SF_WORKER_CONCURRENCY:-2}
+      SF_AUTO_BUILD_IMAGES: "1"
+    volumes:
+      # The worker drives the host's Docker daemon to create sibling sandbox
+      # containers. Socket access is root-equivalent: see docs/THREAT_MODEL.md.
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    # scale with: docker compose up -d --scale worker=4
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports: ["3000:3000"]
+    depends_on: [api]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes: [./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro]
+    ports: ["127.0.0.1:9090:9090"]
+    profiles: [observability]
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:3001:3000"]
+    depends_on: [prometheus]
+    profiles: [observability]
+
+volumes:
+  pgdata:
+  redisdata:
