@@ -1,0 +1,100 @@
+# Data-driven language registry. Adding a language = adding an entry here
+# (and `python -m sfsandbox build-images`). Placeholders available in cmds:
+#   {mem_mb}    the problem's memory limit in MiB
+#   {stack_kb}  stack size limit in KiB
+#
+# time_multiplier   problem time limit is multiplied by this for the language
+# memory_extra_mb   added to the *container* cgroup limit (runtime overhead such
+#                   as the JVM); the user-visible limit is still enforced on
+#                   measured usage.
+python:
+  display_name: Python 3.12
+  base_image: python:3.12-slim
+  monaco: python
+  source_file: main.py
+  time_multiplier: 3.0
+  memory_extra_mb: 0
+  pids: 32
+  compile:
+    cmd: [python3, -I, -c, "import ast,sys; ast.parse(open('main.py','rb').read(), 'main.py')"]
+    artifacts: [main.py]
+  run:
+    cmd: [python3, -I, -B, main.py]
+    env: {PYTHONHASHSEED: "0", PYTHONIOENCODING: "utf-8"}
+  template: |
+    import sys
+
+    def main() -> None:
+        data = sys.stdin.read().split()
+        print(data)
+
+    if __name__ == "__main__":
+        main()
+
+cpp:
+  display_name: C++20 (GCC 14)
+  base_image: gcc:14
+  monaco: cpp
+  source_file: main.cpp
+  time_multiplier: 1.0
+  memory_extra_mb: 0
+  pids: 32
+  compile:
+    cmd: [g++, -O2, -std=gnu++20, -pipe, -o, prog, main.cpp]
+    artifacts: [prog]
+    env: {TMPDIR: /tmp}
+  run:
+    cmd: [./prog]
+  template: |
+    #include <bits/stdc++.h>
+    using namespace std;
+
+    int main() {
+        ios::sync_with_stdio(false);
+        cin.tie(nullptr);
+        // read input from stdin, write answer to stdout
+        return 0;
+    }
+
+java:
+  display_name: Java 21
+  base_image: eclipse-temurin:21-jdk
+  monaco: java
+  source_file: Main.java
+  time_multiplier: 2.0
+  memory_extra_mb: 192
+  pids: 96
+  compile:
+    cmd: [javac, -J-Xmx384m, -J-XX:+UseSerialGC, -J-XX:-UsePerfData, -J-XX:TieredStopAtLevel=1, -encoding, UTF-8, Main.java]
+    artifacts: ["*.class"]
+    memory_mb: 768
+    env: {TMPDIR: /tmp}
+  run:
+    cmd: [java, "-Xmx{mem_mb}m", -Xss64m, -XX:+UseSerialGC, -XX:-UsePerfData, -XX:TieredStopAtLevel=1, -Djava.io.tmpdir=/tmp, Main]
+  template: |
+    import java.io.*;
+    import java.util.*;
+
+    public class Main {
+        public static void main(String[] args) throws IOException {
+            BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
+            // read input, print answer
+        }
+    }
+
+javascript:
+  display_name: JavaScript (Node 22)
+  base_image: node:22-slim
+  monaco: javascript
+  source_file: main.js
+  time_multiplier: 2.0
+  memory_extra_mb: 64
+  pids: 48
+  compile:
+    cmd: [node, --check, main.js]
+    artifacts: [main.js]
+  run:
+    cmd: [node, "--max-old-space-size={mem_mb}", --stack-size=32000, main.js]
+  template: |
+    const data = require("fs").readFileSync(0, "utf8").trim().split(/\s+/);
+    console.log(data);

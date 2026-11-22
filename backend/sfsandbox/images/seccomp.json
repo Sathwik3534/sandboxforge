@@ -1,0 +1,43 @@
+{
+  "comment": "SandboxForge tightened seccomp profile. Default-allow with an explicit deny list covering everything Docker's default profile blocks for unprivileged containers PLUS ptrace / process_vm_* / pidfd_getfd (cross-process memory access), io_uring, userfaultfd, perf, bpf, keyrings, namespace creation and every non-AF_UNIX socket family. All capabilities are dropped as well, so many of these would fail anyway - this is defense in depth.",
+  "defaultAction": "SCMP_ACT_ALLOW",
+  "defaultErrnoRet": 1,
+  "architectures": ["SCMP_ARCH_X86_64", "SCMP_ARCH_X86", "SCMP_ARCH_X32", "SCMP_ARCH_AARCH64", "SCMP_ARCH_ARM"],
+  "syscalls": [
+    {
+      "names": [
+        "acct", "add_key", "bpf", "chroot", "clock_adjtime", "clock_adjtime64", "clock_settime", "clock_settime64",
+        "create_module", "delete_module", "fanotify_init", "finit_module", "fsconfig", "fsmount", "fsopen", "fspick",
+        "get_kernel_syms", "init_module", "io_uring_enter", "io_uring_register", "io_uring_setup", "ioperm", "iopl",
+        "kcmp", "kexec_file_load", "kexec_load", "keyctl", "lookup_dcookie", "memfd_secret", "mount", "mount_setattr",
+        "move_mount", "name_to_handle_at", "nfsservctl", "open_by_handle_at", "open_tree", "perf_event_open",
+        "pidfd_getfd", "pivot_root", "process_madvise", "process_vm_readv", "process_vm_writev", "ptrace",
+        "query_module", "quotactl", "quotactl_fd", "reboot", "request_key", "setdomainname", "sethostname", "setns",
+        "settimeofday", "stime", "swapoff", "swapon", "_sysctl", "sysfs", "syslog", "umount", "umount2", "unshare",
+        "uselib", "userfaultfd", "ustat", "vhangup", "vm86", "vm86old"
+      ],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 1
+    },
+    {
+      "names": ["clone3"],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 38,
+      "comment": "ENOSYS makes glibc fall back to clone(2), whose flags we can inspect below"
+    },
+    { "names": ["clone"], "action": "SCMP_ACT_ERRNO", "errnoRet": 1, "args": [{ "index": 0, "value": 131072, "valueTwo": 131072, "op": "SCMP_CMP_MASKED_EQ" }], "comment": "CLONE_NEWNS" },
+    { "names": ["clone"], "action": "SCMP_ACT_ERRNO", "errnoRet": 1, "args": [{ "index": 0, "value": 33554432, "valueTwo": 33554432, "op": "SCMP_CMP_MASKED_EQ" }], "comment": "CLONE_NEWCGROUP" },
+    { "names": ["clone"], "action": "SCMP_ACT_ERRNO", "errnoRet": 1, "args": [{ "index": 0, "value": 67108864, "valueTwo": 67108864, "op": "SCMP_CMP_MASKED_EQ" }], "comment": "CLONE_NEWUTS" },
+    { "names": ["clone"], "action": "SCMP_ACT_ERRNO", "errnoRet": 1, "args": [{ "index": 0, "value": 134217728, "valueTwo": 134217728, "op": "SCMP_CMP_MASKED_EQ" }], "comment": "CLONE_NEWIPC" },
+    { "names": ["clone"], "action": "SCMP_ACT_ERRNO", "errnoRet": 1, "args": [{ "index": 0, "value": 268435456, "valueTwo": 268435456, "op": "SCMP_CMP_MASKED_EQ" }], "comment": "CLONE_NEWUSER" },
+    { "names": ["clone"], "action": "SCMP_ACT_ERRNO", "errnoRet": 1, "args": [{ "index": 0, "value": 536870912, "valueTwo": 536870912, "op": "SCMP_CMP_MASKED_EQ" }], "comment": "CLONE_NEWPID" },
+    { "names": ["clone"], "action": "SCMP_ACT_ERRNO", "errnoRet": 1, "args": [{ "index": 0, "value": 1073741824, "valueTwo": 1073741824, "op": "SCMP_CMP_MASKED_EQ" }], "comment": "CLONE_NEWNET" },
+    {
+      "names": ["socket", "socketpair"],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 97,
+      "args": [{ "index": 0, "value": 1, "op": "SCMP_CMP_NE" }],
+      "comment": "Only AF_UNIX sockets (runtimes use them internally). EAFNOSUPPORT for everything else, on top of --network none."
+    }
+  ]
+}
