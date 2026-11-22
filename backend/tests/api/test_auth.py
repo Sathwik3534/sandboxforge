@@ -116,3 +116,22 @@ async def test_security_headers(make_client) -> None:
     assert r.headers["x-content-type-options"] == "nosniff"
     assert "default-src 'none'" in r.headers["content-security-policy"]
     assert r.headers["x-frame-options"] == "DENY"
+
+
+async def test_oversized_body_rejected_before_parsing(client) -> None:
+    r = await client.post(
+        "/submissions",
+        content=b"{" + b" " * (2 * 1024 * 1024) + b"}",
+        headers={"content-type": "application/json"},
+    )
+    assert r.status_code == 413
+
+
+async def test_metrics_token(make_client, monkeypatch) -> None:
+    from app.core.config import get_settings
+
+    c = make_client()
+    assert (await c.get("/metrics")).status_code == 200
+    monkeypatch.setattr(get_settings(), "metrics_token", "s3cret-token")
+    assert (await c.get("/metrics")).status_code == 403
+    assert (await c.get("/metrics", headers={"authorization": "Bearer s3cret-token"})).status_code == 200

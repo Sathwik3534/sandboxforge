@@ -72,3 +72,53 @@ another framework, and the same Redis already serves pub/sub and rate limits.
 The shadcn CLI is interactive; we vendor the handful of primitives we use
 (button, card, input, tabs, dialog, tooltip) in `src/components/ui` in shadcn's
 style (Radix + CVA + tailwind-merge) and theme them with our own tokens.
+
+## D10 - Monaco from a pinned CDN version, not bundled
+Bundling `monaco-editor` into Next.js needs worker/CSS loader plumbing that
+fights the App Router. We load Monaco 0.52.2 from jsDelivr via
+`@monaco-editor/react`'s loader, lazily, on editor pages only, and allow that
+single origin in the CSP. `monaco-vim`'s UMD build is aliased to a tiny shim
+that forwards to the global `monaco` (its ESM build imports Monaco internals).
+Trade-off: one third-party script origin; self-hosting the `min/vs` folder
+under `/public` removes it (change one `loader.config` path + CSP entry).
+
+## D11 - Nonce CSP via middleware
+Strict `script-src 'nonce-…' 'strict-dynamic'` requires a per-request nonce,
+so pages render dynamically. The landing page stays fast because it is mostly
+server-rendered HTML with small client islands.
+
+## D12 - Shake animations use animation controls, never `key` remounts
+The first Playwright run caught that re-keying the login card to replay the
+shake animation remounted the form and wiped the username field. All "replay
+an animation" cases use `useAnimationControls` instead.
+
+## D13 - Benchmarks measure the whole pipeline
+`loadtest/bench.py` measures API → queue → worker → sandbox → verdict, as
+observed by a client, while scaling compose workers 1 → 4. `loadtest/k6`
+covers API-level load with a browse/judge mix. Abuse limits are lifted only
+through `docker-compose.bench.yml`.
+
+## D14 - Phase 7 scope
+The gVisor runner is implemented (`GVisorRunner`, `SF_RUNNER=gvisor`) and
+documented but not exercised in CI here (GitHub runners lack runsc). Contest
+mode was not built; the leaderboard/penalty model and event stream are the
+building blocks it would reuse.
+
+## D15 - Performance pass findings (Lighthouse, mobile preset)
+* The Framer Motion page-transition started every page at `opacity: 0`, so
+  LCP waited for hydration (mobile LCP 3.7 s, perf 87). The entrance is now a
+  transform-only CSS keyframe (a fade, even from 0.01, still delayed LCP
+  under CPU throttling).
+* That exposed real CLS that the invisible page had been hiding: (1) the
+  navbar auth slot changed width when the skeleton was replaced, (2) the
+  `geist` package font has no metric-matched fallback, so the headline
+  rewrapped on font swap, (3) the fake terminal grew when the verdict line
+  appeared. Fixes: fixed-width right-aligned auth slot, Geist via
+  `next/font/google` with `display: optional` (a size-adjusted fallback still
+  rewrapped the headline near a line boundary), reserved terminal height.
+  Result: CLS 0, mobile perf 93 (stable over 3 runs), desktop 100.
+* `react-resizable-panels` v4 imports React 19.2's `Activity`, which Next
+  15's vendored React lacks (dev worked, `next build` failed) - pinned v3.
+* Transitive advisories (postcss via Next, katex via remark-math, dompurify
+  via monaco-editor) are pinned to patched versions with npm `overrides`;
+  `npm audit --omit=dev` reports 0 vulnerabilities.

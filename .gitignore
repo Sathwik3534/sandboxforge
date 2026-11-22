@@ -30,5 +30,3 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 
-# Load test output
-loadtest/results/*.json

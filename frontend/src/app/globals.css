@@ -44,6 +44,7 @@
   --animate-pulse-ring: pulse-ring 1.6s var(--ease-out) infinite;
   --animate-shimmer: shimmer 1.6s linear infinite;
   --animate-caret: caret 1.05s steps(1) infinite;
+  --animate-page-in: page-in 320ms var(--ease-out) both;
 }
 
 @layer base {
@@ -191,6 +192,11 @@
 @keyframes shimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
+}
+/* transform-only (no fade): content is fully painted on the first frame, so LCP isn't delayed */
+@keyframes page-in {
+  from { transform: translateY(6px); }
+  to { transform: none; }
 }
 @keyframes caret {
   0%, 50% { opacity: 1; }

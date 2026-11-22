@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { GeistSans } from "geist/font/sans";
-import { JetBrains_Mono } from "next/font/google";
+import { Geist, JetBrains_Mono } from "next/font/google";
 import { headers } from "next/headers";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { Navbar } from "@/components/layout/navbar";
 import { Background } from "@/components/layout/background";
 
+// UI font: preloaded, "optional" so a late font never swaps in and rewraps the hero (CLS);
+// next/font's size-adjusted fallback is used for that page view instead.
+const sans = Geist({ subsets: ["latin"], variable: "--font-geist-sans", display: "optional" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
 
 export const metadata: Metadata = {
@@ -29,7 +31,7 @@ const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('sf-theme');if(
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <html lang="en" suppressHydrationWarning className={`${GeistSans.variable} ${mono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${mono.variable}`}>
       <head>
         {/* browsers hide nonce attributes from the DOM, hence suppressHydrationWarning */}
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

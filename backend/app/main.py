@@ -64,6 +64,18 @@ def create_app() -> FastAPI:
         start = time.perf_counter()
 
         if request.method in UNSAFE:
+            # Reject oversized bodies before parsing them (JSON bombs, huge sources).
+            limit = s.max_admin_body_bytes if request.url.path.startswith("/admin") else s.max_body_bytes
+            try:
+                declared = int(request.headers.get("content-length") or 0)
+            except ValueError:
+                declared = limit + 1
+            if declared > limit:
+                return JSONResponse(
+                    {"detail": "Request body too large"},
+                    status_code=413,
+                    headers={**API_SECURITY_HEADERS, "X-Request-ID": rid},
+                )
             origin = request.headers.get("origin")
             if origin and origin != s.frontend_origin:
                 return _deny("Cross-origin request blocked", rid)
@@ -125,7 +137,11 @@ def create_app() -> FastAPI:
         return {"status": "ready"}
 
     @app.get("/metrics", include_in_schema=False)
-    async def metrics() -> Response:
+    async def metrics(request: Request) -> Response:
+        if s.metrics_token and not csrf_matches(
+            f"Bearer {s.metrics_token}", request.headers.get("authorization")
+        ):
+            return JSONResponse({"detail": "Forbidden"}, status_code=403)
         for lane, n in (await q.queue_depth(get_redis())).items():
             QUEUE_DEPTH.labels(lane).set(n)
         return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

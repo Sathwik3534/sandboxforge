@@ -24,6 +24,14 @@ class Settings(BaseSettings):
     frontend_origin: str = "http://localhost:3000"
     cookie_secure: bool = False
     cookie_domain: str | None = None
+    #: set to "/api" when the API is served under a path prefix (Caddy same-origin setup)
+    cookie_path_prefix: str = ""
+    #: request body caps (Caddy enforces the same at the edge)
+    max_body_bytes: int = 1024 * 1024
+    max_admin_body_bytes: int = 64 * 1024 * 1024
+    #: if set, /metrics requires "Authorization: Bearer <token>"
+    metrics_token: str | None = None
+    sse_rate_per_min: int = 120
 
     admin_email: str = "admin@sandboxforge.dev"
     admin_password: str = ""  # required by the seed script; never defaulted

@@ -220,6 +220,7 @@ async def runtime_distribution(sid: uuid.UUID, db: DB, user: CurrentUser) -> dic
 async def submission_events(
     sid: uuid.UUID, request: Request, db: DB, r: RedisDep, user: CurrentUser
 ) -> EventSourceResponse:
+    await enforce(r, f"sse:{user.id}", get_settings().sse_rate_per_min, what="live-update connections")
     sub = await _owned(db, sid, user)
     final = None
     if sub.status in ("done", "failed"):
@@ -308,5 +309,6 @@ async def get_playground(job_id: uuid.UUID, r: RedisDep, user: CurrentUser) -> d
 async def playground_events(
     job_id: uuid.UUID, request: Request, r: RedisDep, user: CurrentUser
 ) -> EventSourceResponse:
+    await enforce(r, f"sse:{user.id}", get_settings().sse_rate_per_min, what="live-update connections")
     await _pg_owned(r, job_id, user)
     return EventSourceResponse(_stream(r, request, str(job_id), None), ping=15)

@@ -81,3 +81,8 @@ markers = [
 
 [tool.bandit]
 exclude_dirs = ["tests", ".venv"]
+# Reviewed and accepted (see docs/THREAT_MODEL.md):
+#  B101 asserts are only used for static type narrowing, never for security checks
+#  B404/B603/B607 the worker drives the docker CLI with argv lists (never shell=True)
+#  B311 random is only used for retry jitter, not for secrets
+skips = ["B101", "B404", "B603", "B607", "B311"]

@@ -103,7 +103,7 @@ export function FakeTerminal() {
             </div>
           ))}
         </pre>
-        <div className="min-h-[178px] border-t border-border bg-surface px-5 py-4" aria-hidden>
+        <div className="min-h-[232px] border-t border-border bg-surface px-5 py-4" aria-hidden>
           <AnimatePresence initial={false}>
             {STEPS.map(
               (s, i) =>

@@ -1,17 +1,8 @@
-"use client";
-
-import { m } from "framer-motion";
-import { ease } from "@/lib/motion";
-
-/** Re-mounts on every navigation: a short fade/rise page transition. */
+/**
+ * Re-mounts on every navigation: a short fade/rise page transition.
+ * Pure CSS (not Framer Motion) so it starts at first paint instead of waiting
+ * for hydration - keeps Largest Contentful Paint fast on the landing page.
+ */
 export default function Template({ children }: { children: React.ReactNode }) {
-  return (
-    <m.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.32, ease: ease.out }}
-    >
-      {children}
-    </m.div>
-  );
+  return <div className="animate-page-in">{children}</div>;
 }

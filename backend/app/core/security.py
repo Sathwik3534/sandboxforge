@@ -95,7 +95,14 @@ def set_auth_cookies(resp: Response, access: str, refresh: str) -> None:
     common: dict[str, Any] = {"secure": s.cookie_secure, "samesite": "lax", "domain": s.cookie_domain}
     resp.set_cookie(ACCESS_COOKIE, access, max_age=s.access_ttl_s, httponly=True, path="/", **common)
     # refresh cookie is only ever sent to the auth endpoints
-    resp.set_cookie(REFRESH_COOKIE, refresh, max_age=s.refresh_ttl_s, httponly=True, path="/auth", **common)
+    resp.set_cookie(
+        REFRESH_COOKIE,
+        refresh,
+        max_age=s.refresh_ttl_s,
+        httponly=True,
+        path=f"{s.cookie_path_prefix}/auth",
+        **common,
+    )
     resp.set_cookie(
         CSRF_COOKIE, new_csrf_token(), max_age=s.refresh_ttl_s, httponly=False, path="/", **common
     )
@@ -103,5 +110,9 @@ def set_auth_cookies(resp: Response, access: str, refresh: str) -> None:
 
 def clear_auth_cookies(resp: Response) -> None:
     s = get_settings()
-    for name, path in ((ACCESS_COOKIE, "/"), (REFRESH_COOKIE, "/auth"), (CSRF_COOKIE, "/")):
+    for name, path in (
+        (ACCESS_COOKIE, "/"),
+        (REFRESH_COOKIE, f"{s.cookie_path_prefix}/auth"),
+        (CSRF_COOKIE, "/"),
+    ):
         resp.delete_cookie(name, path=path, domain=s.cookie_domain)
