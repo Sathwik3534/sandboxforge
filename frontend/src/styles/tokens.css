@@ -1,0 +1,156 @@
+/* ==========================================================================
+   SandboxForge design tokens - the single source of truth for color, space,
+   radius, shadow, typography and motion. Everything else references these.
+   Dark is the default; `.light` on <html> swaps the palette.
+   ========================================================================== */
+
+:root,
+:root.dark {
+  color-scheme: dark;
+
+  /* surfaces */
+  --bg: #06060a;
+  --bg-elevated: #0c0c12;
+  --surface: rgb(255 255 255 / 0.028);
+  --surface-2: rgb(255 255 255 / 0.055);
+  --surface-3: rgb(255 255 255 / 0.085);
+  --overlay: rgb(6 6 10 / 0.72);
+
+  /* lines */
+  --border: rgb(255 255 255 / 0.075);
+  --border-strong: rgb(255 255 255 / 0.14);
+
+  /* text (all pass WCAG AA on --bg) */
+  --fg: #eeeef2;
+  --fg-muted: #a3a3b2;
+  --fg-subtle: #7c7c8c;
+
+  /* the one accent: electric violet -> cyan */
+  --accent-from: #8b5cf6;
+  --accent-to: #22d3ee;
+  --accent: #a78bfa;
+  --accent-fg: #ffffff;
+  --accent-soft: rgb(139 92 246 / 0.14);
+  --ring: rgb(167 139 250 / 0.55);
+
+  /* semantic */
+  --success: #34d399;
+  --success-soft: rgb(52 211 153 / 0.12);
+  --danger: #fb7185;
+  --danger-soft: rgb(251 113 133 / 0.12);
+  --warning: #fbbf24;
+  --warning-soft: rgb(251 191 36 / 0.12);
+  --info: #38bdf8;
+
+  /* difficulty */
+  --easy: #2dd4bf;
+  --medium: #fbbf24;
+  --hard: #fb7185;
+
+  /* heatmap ramp */
+  --heat-0: rgb(255 255 255 / 0.05);
+  --heat-1: rgb(139 92 246 / 0.35);
+  --heat-2: rgb(139 92 246 / 0.6);
+  --heat-3: rgb(99 102 241 / 0.85);
+  --heat-4: #22d3ee;
+
+  /* elevation */
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 8px 24px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 24px 64px -16px rgb(0 0 0 / 0.75);
+  --glow: 0 0 0 1px rgb(167 139 250 / 0.25), 0 8px 40px -8px rgb(139 92 246 / 0.45);
+  --glow-success: 0 0 0 1px rgb(52 211 153 / 0.35), 0 10px 50px -10px rgb(52 211 153 / 0.55);
+
+  /* background art */
+  --mesh-1: rgb(139 92 246 / 0.16);
+  --mesh-2: rgb(34 211 238 / 0.1);
+  --mesh-3: rgb(99 102 241 / 0.1);
+  --noise-opacity: 0.05;
+}
+
+:root.light {
+  color-scheme: light;
+  --bg: #fbfbfd;
+  --bg-elevated: #ffffff;
+  --surface: rgb(10 10 30 / 0.025);
+  --surface-2: rgb(10 10 30 / 0.05);
+  --surface-3: rgb(10 10 30 / 0.08);
+  --overlay: rgb(250 250 252 / 0.78);
+  --border: rgb(10 10 30 / 0.09);
+  --border-strong: rgb(10 10 30 / 0.16);
+  --fg: #0b0b12;
+  --fg-muted: #4b4b5c;
+  --fg-subtle: #6b6b7b;
+  --accent-from: #7c3aed;
+  --accent-to: #0891b2;
+  --accent: #6d28d9;
+  --accent-soft: rgb(124 58 237 / 0.1);
+  --ring: rgb(109 40 217 / 0.45);
+  --success: #059669;
+  --success-soft: rgb(5 150 105 / 0.1);
+  --danger: #e11d48;
+  --danger-soft: rgb(225 29 72 / 0.08);
+  --warning: #b45309;
+  --warning-soft: rgb(180 83 9 / 0.1);
+  --info: #0284c7;
+  --easy: #0d9488;
+  --medium: #b45309;
+  --hard: #e11d48;
+  --heat-0: rgb(10 10 30 / 0.06);
+  --heat-1: rgb(124 58 237 / 0.3);
+  --heat-2: rgb(124 58 237 / 0.55);
+  --heat-3: rgb(79 70 229 / 0.8);
+  --heat-4: #0891b2;
+  --shadow-sm: 0 1px 2px rgb(10 10 30 / 0.06);
+  --shadow-md: 0 8px 24px -10px rgb(10 10 30 / 0.18), 0 2px 6px rgb(10 10 30 / 0.06);
+  --shadow-lg: 0 24px 64px -20px rgb(10 10 30 / 0.25);
+  --glow: 0 0 0 1px rgb(124 58 237 / 0.2), 0 10px 40px -12px rgb(124 58 237 / 0.35);
+  --glow-success: 0 0 0 1px rgb(5 150 105 / 0.3), 0 10px 40px -12px rgb(5 150 105 / 0.35);
+  --mesh-1: rgb(124 58 237 / 0.1);
+  --mesh-2: rgb(8 145 178 / 0.08);
+  --mesh-3: rgb(99 102 241 / 0.07);
+  --noise-opacity: 0.035;
+}
+
+:root {
+  /* spacing scale (4px grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+
+  /* motion (mirrored in src/lib/motion.ts) */
+  --dur-instant: 80ms;
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 380ms;
+  --dur-slower: 640ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* layout */
+  --nav-h: 60px;
+  --content-max: 1200px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-instant: 0ms;
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+    --dur-slower: 0ms;
+  }
+}
