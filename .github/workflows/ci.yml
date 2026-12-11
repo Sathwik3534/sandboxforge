@@ -70,6 +70,21 @@ jobs:
         run: |
           cp .env.example .env
           docker compose up -d --build --wait api worker frontend
+      - name: Wait for the worker to build the sandbox runner images
+        # On a fresh machine the worker builds the 4 language images on first start.
+        run: |
+          for i in $(seq 1 120); do
+            missing=0
+            for l in python cpp java javascript; do
+              docker image inspect "sandboxforge/runner-$l:latest" >/dev/null 2>&1 || missing=1
+            done
+            [ "$missing" = 0 ] && docker compose logs worker | grep -q "worker started" && { echo "runner images ready"; exit 0; }
+            if [ "$(docker compose ps worker --format '{{.State}}')" != "running" ]; then
+              echo "worker is not running"; docker compose logs worker --tail=80; exit 1
+            fi
+            sleep 5
+          done
+          echo "timed out waiting for runner images"; docker compose logs worker --tail=80; exit 1
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Playwright

@@ -12,10 +12,13 @@ RUN (getent group 10001 >/dev/null || groupadd -g 10001 sandbox 2>/dev/null || t
  && mkdir -p /work /sf /opt/sf \
  && rm -rf /var/lib/apt/lists/* /var/cache/apt/*
 
-COPY --chmod=0555 sfwrap.sh /opt/sf/sfwrap
-
-# Sanity: tools the shim depends on must exist in every base image.
-RUN command -v setpriv && command -v timeout && command -v tar && command -v bash && command -v stat
+# Plain COPY + chmod (not `COPY --chmod`) so the image also builds with the
+# legacy builder, e.g. a docker CLI without the buildx plugin. Stripping CRs
+# keeps the shim working when the repo was cloned on Windows with autocrlf.
+COPY sfwrap.sh /opt/sf/sfwrap
+RUN sed -i 's/\r$//' /opt/sf/sfwrap && chown root:root /opt/sf/sfwrap && chmod 0555 /opt/sf/sfwrap \
+ # Sanity: tools the shim depends on must exist in every base image.
+ && command -v setpriv && command -v timeout && command -v tar && command -v bash && command -v stat
 
 LABEL org.opencontainers.image.title="sandboxforge-runner" \
       dev.sandboxforge.runner="1"

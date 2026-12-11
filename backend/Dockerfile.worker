@@ -10,6 +10,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH=/venv/bin:$PATH
 COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
+# buildx lets the worker build runner images with BuildKit on first start
+COPY --from=docker:27-cli /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/docker-buildx
 COPY --from=build /venv /venv
 WORKDIR /app
 COPY app ./app
