@@ -13,9 +13,24 @@ Python · C++20 · Java 21 · Node 22 &nbsp;|&nbsp; FastAPI · Redis Streams · 
 
 ---
 
-> 📸 _Screenshot placeholders:_ `docs/img/landing.png` (hero + live terminal),
-> `docs/img/workspace.png` (problem workspace with verdict timeline),
-> `docs/img/accepted.gif` (submit → chips fill → confetti).
+<p align="center">
+  <img src="docs/img/landing-dark.jpg" alt="SandboxForge landing page: hero headline and a live terminal that types a solution and shows it accepted" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/img/workspace-accepted.jpg" alt="Problem workspace: statement, Monaco editor and the live verdict timeline showing 9 of 9 tests passed, Accepted, with confetti" width="100%" />
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/img/problems.jpg" alt="Problem list with difficulty badges, tags and acceptance rates" /></td>
+    <td width="50%"><img src="docs/img/landing-light.jpg" alt="Landing page in the light theme" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>20 curated problems with tags and live acceptance rates</sub></td>
+    <td align="center"><sub>Light theme (animated theme switch)</sub></td>
+  </tr>
+</table>
 
 ## What & why
 
@@ -94,6 +109,7 @@ uv run python -m scripts.verify_seed         # every reference solution → AC i
 # frontend
 cd frontend && npm ci && npm run dev         # http://localhost:3000
 npm run lint && npm run typecheck && npx playwright test
+node scripts/screenshots.mjs                 # re-capture the README screenshots (stack must be running)
 ```
 
 ## Benchmarks

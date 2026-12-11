@@ -30,3 +30,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 
+
+# Screenshots: commit only the web-sized JPEGs
+docs/img/*.png
+docs/img/linkedin/
