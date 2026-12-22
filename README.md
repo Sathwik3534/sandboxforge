@@ -141,11 +141,13 @@ per-container overhead is lower; gVisor roughly doubles it.
 <!-- LH:START -->
 | Page | Performance | Accessibility | Best practices | SEO | LCP | TBT | CLS |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Landing `/` (mobile, throttled) | **93** | 100 | 76 | 100 | 3.0 s | 143 ms | 0.000 |
-| Landing `/` (desktop) | **100** | 100 | 75 | 100 | 0.6 s | 0 ms | 0.000 |
-| Problems `/problems` (mobile) | **98** | 100 | 76 | 100 | 2.4 s | 46 ms | 0.000 |
+| Landing `/` (mobile, throttled) | **95** | 100 | 100 | 100 | 2.7 s | 131 ms | 0.000 |
+| Landing `/` (desktop) | **100** | 100 | 100 | 100 | 0.6 s | 0 ms | 0.000 |
+| Targets `/problems` (mobile, throttled) | **98** | 100 | 100 | 100 | 2.4 s | 40 ms | 0.036 |
 
-Lighthouse 12 in a Linux container (`loadtest/lighthouse/Dockerfile`) against `next start`. Best practices is capped at ~76 only because the local run is plain HTTP (no HTTPS/HTTP2 and the browser ignores COOP on insecure origins); behind Caddy those audits pass. Mobile performance was stable at 93 over three runs. Raw reports: `loadtest/results/lighthouse-*.json`.
+Lighthouse 12 against the compose stack, run from a container (`loadtest/lighthouse/Dockerfile`), December 2026.
+Mobile rows are the median of three runs (landing 94-98, targets 97-98); desktop is a single run.
+Raw reports: `loadtest/results/lighthouse-*.json`.
 <!-- LH:END -->
 
 ## Security design
