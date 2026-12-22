@@ -34,7 +34,7 @@ function login() {
 
 export function browse() {
   check(http.get(`${API}/problems`), { "problems 200": (r) => r.status === 200 });
-  check(http.get(`${API}/problems/two-sum`), { "problem 200": (r) => r.status === 200 });
+  check(http.get(`${API}/problems/bad-packets`), { "problem 200": (r) => r.status === 200 });
   check(http.get(`${API}/leaderboard`), { "leaderboard 200": (r) => r.status === 200 });
   sleep(0.5);
 }
@@ -42,9 +42,9 @@ export function browse() {
 let csrf = null;
 export function judge() {
   if (!csrf) csrf = login();
-  const src = `import sys\nprint(' '.join(reversed(sys.stdin.read().split())))\n# ${__VU}-${__ITER}-${Math.random()}`;
+  const src = `import sys\nkey, msg = (bytes.fromhex(x) for x in sys.stdin.read().split())\nprint(bytes(b ^ key[i % len(key)] for i, b in enumerate(msg)).decode())\n# ${__VU}-${__ITER}-${Math.random()}`;
   const t0 = Date.now();
-  const r = http.post(`${API}/submissions`, JSON.stringify({ problem_slug: "reverse-words", language: "python", source: src, kind: "run" }), {
+  const r = http.post(`${API}/submissions`, JSON.stringify({ problem_slug: "dead-drop", language: "python", source: src, kind: "run" }), {
     headers: { "content-type": "application/json", "x-csrf-token": csrf },
   });
   if (!check(r, { "submitted 202": (res) => res.status === 202 })) return;

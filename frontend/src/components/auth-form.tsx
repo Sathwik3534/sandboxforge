@@ -30,7 +30,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       if (mode === "login") await login(String(f.get("login")), String(f.get("password")));
       else await signup(String(f.get("email")), String(f.get("username")), String(f.get("password")));
       const next = params.get("next");
-      router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/problems");
+      // Resolve it like the browser will: "/\\evil.com" and "//evil.com" both leave the site.
+      const local = next?.startsWith("/") && new URL(next, location.origin).origin === location.origin;
+      router.push(next && local ? next : "/problems");
     } catch (err) {
       const msg =
         err instanceof ApiError
@@ -51,10 +53,10 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <m.div variants={fadeUp} className="mb-6 flex flex-col items-center text-center">
           <Logo className="text-lg" />
           <h1 className="mt-6 text-2xl font-semibold tracking-tight">
-            {mode === "login" ? "Welcome back" : "Create your account"}
+            {mode === "login" ? "Identify" : "Register operator"}
           </h1>
           <p className="mt-1.5 text-sm text-fg-muted">
-            {mode === "login" ? "Sign in to keep your streak alive." : "Start solving in under a minute."}
+            {mode === "login" ? "Your log is waiting." : "No code runs without a name on it."}
           </p>
         </m.div>
         <m.div variants={fadeUp}>

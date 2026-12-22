@@ -1,6 +1,6 @@
 "use client";
 
-import { m, useInView, useMotionValue, useReducedMotion, useSpring, useTransform, animate } from "framer-motion";
+import { m, useInView, useMotionValue, useReducedMotion, useTransform, animate } from "framer-motion";
 import { Check, Copy } from "lucide-react";
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -54,16 +54,18 @@ const DIFF: Record<Difficulty, string> = {
   hard: "text-hard bg-[color-mix(in_oklab,var(--hard)_12%,transparent)] border-[color-mix(in_oklab,var(--hard)_30%,transparent)]",
 };
 
+const LEVEL: Record<Difficulty, string> = { easy: "LVL 1", medium: "LVL 2", hard: "LVL 3" };
+
 export function DifficultyBadge({ d, className }: { d: Difficulty; className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex h-6 items-center rounded-full border px-2.5 text-xs font-medium capitalize",
+        "inline-flex h-6 w-fit items-center rounded-full border px-2.5 text-xs font-medium capitalize",
         DIFF[d],
         className,
       )}
     >
-      {d}
+      {LEVEL[d]}
     </span>
   );
 }
@@ -264,29 +266,5 @@ export function CopyButton({ text, className, label = "Copy" }: { text: string; 
         {done ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
       </m.span>
     </button>
-  );
-}
-
-/* ------------------------------------------------------------------ Tilt-free hover glow wrapper (cursor spotlight) */
-export function Spotlight({ children, className }: { children: React.ReactNode; className?: string }) {
-  const x = useSpring(useMotionValue(-200), { stiffness: 300, damping: 40 });
-  const y = useSpring(useMotionValue(-200), { stiffness: 300, damping: 40 });
-  const bg = useTransform([x, y], ([lx, ly]) => `radial-gradient(260px circle at ${lx}px ${ly}px, var(--accent-soft), transparent 70%)`);
-  return (
-    <div
-      className={cn("group relative", className)}
-      onPointerMove={(e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        x.set(e.clientX - r.left);
-        y.set(e.clientY - r.top);
-      }}
-    >
-      <m.div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-        style={{ background: bg }}
-      />
-      {children}
-    </div>
   );
 }

@@ -56,11 +56,11 @@ class Settings(BaseSettings):
     job_max_attempts: int = 3
     job_visibility_timeout_s: int = 180
 
-    @field_validator("jwt_secret")
+    @field_validator("jwt_secret", "admin_password")
     @classmethod
     def _no_placeholder_secret_in_prod(cls, v: str, info: object) -> str:
         if "change-me" in v and _env_is_prod():
-            raise ValueError("SF_JWT_SECRET must be set to a real secret in production")
+            raise ValueError("placeholder secrets are not allowed in production: set your own value")
         return v
 
     @property

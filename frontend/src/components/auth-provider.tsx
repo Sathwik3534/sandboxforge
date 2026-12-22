@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, refreshSession } from "@/lib/api";
 import type { User } from "@/lib/types";
 
 interface AuthState {
@@ -38,7 +38,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // access token may have expired: try a silent refresh once
       try {
-        setUser(await api<User>("/auth/refresh", { method: "POST" }));
+        setUser((await refreshSession()) ? await api<User>("/auth/me") : null);
       } catch {
         setUser(null);
       }

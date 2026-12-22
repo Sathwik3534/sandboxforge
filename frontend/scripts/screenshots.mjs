@@ -7,18 +7,13 @@ const base = process.argv[2] ?? "http://localhost:3000";
 const out = process.argv[3] ?? "../docs/img";
 mkdirSync(out, { recursive: true });
 
-const ACCEPTED = `import sys
-
-def two_sum(nums, target):
-    seen = {}
-    for i, x in enumerate(nums):
-        if target - x in seen:
-            return seen[target - x], i
-        seen[x] = i
-
-t = list(map(int, sys.stdin.read().split()))
-n = t[0]
-print(*two_sum(t[1:1 + n], t[1 + n]))
+const ACCEPTED = `n = int(input())
+bad = []
+for i in range(1, n + 1):
+    data, check = input().split()
+    if sum(bytes.fromhex(data)) % 256 != int(check, 16):
+        bad.append(i)
+print(*bad or ["CLEAN"])
 `;
 
 const browser = await chromium.launch();
@@ -46,7 +41,7 @@ await page.waitForTimeout(1500);
 await page.screenshot({ path: `${out}/problems.png` });
 console.log("problems.png");
 
-await page.goto(base + "/problems/two-sum");
+await page.goto(base + "/problems/bad-packets");
 await page.waitForFunction(() => window.monaco?.editor.getModels().length);
 await page.getByTestId("language-select").selectOption("python");
 await page.evaluate((src) => window.monaco.editor.getModels()[0].setValue(src), ACCEPTED);

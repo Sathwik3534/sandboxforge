@@ -23,12 +23,16 @@ function csrfToken(): string | undefined {
 
 let refreshing: Promise<boolean> | null = null;
 
-async function refresh(): Promise<boolean> {
-  refreshing ??= fetch(`${API_URL}/auth/refresh`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "x-csrf-token": csrfToken() ?? "" },
-  })
+export async function refreshSession(): Promise<boolean> {
+  const rotate = () =>
+    fetch(`${API_URL}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "x-csrf-token": csrfToken() ?? "" },
+    });
+  // A refresh token works once, and using it twice ends the session, so tabs take turns.
+  // (navigator.locks is missing on plain-http origins other than localhost.)
+  refreshing ??= (async () => (navigator.locks ? await navigator.locks.request("sf-refresh", rotate) : await rotate()))()
     .then((r) => r.ok)
     .catch(() => false)
     .finally(() => {
@@ -54,7 +58,7 @@ export async function api<T>(
     cache: "no-store",
   });
   if (res.status === 401 && init.retry !== false && !path.startsWith("/auth/")) {
-    if (await refresh()) return api<T>(path, { ...init, retry: false });
+    if (await refreshSession()) return api<T>(path, { ...init, retry: false });
   }
   if (!res.ok) {
     let detail: unknown = res.statusText;

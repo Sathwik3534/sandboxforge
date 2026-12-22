@@ -1,4 +1,4 @@
-"""Seed problem set.
+"""Seed missions (all original).
 
 Each problem defines a reference ``solve(inp: str) -> str`` (the single source
 of truth for expected outputs) and a deterministic ``gen(rng)`` producing the
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import heapq
 import random
-from collections import Counter, OrderedDict
+from collections import Counter, deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -41,912 +41,777 @@ def arr(xs: list[int]) -> str:
     return " ".join(map(str, xs))
 
 
-# ----------------------------------------------------------------- two-sum
-def two_sum(inp: str) -> str:
-    t = ints(inp)
-    n, nums, target = t[0], t[1 : 1 + t[0]], t[1 + t[0]]
-    seen: dict[int, int] = {}
-    for i, x in enumerate(nums):
-        if target - x in seen:
-            return f"{seen[target - x]} {i}"
-        seen.setdefault(x, i)
-    return "-1 -1"
+# Slugs of the classic problem set this one replaced; scripts/seed.py removes them.
+RETIRED = [
+    "two-sum",
+    "valid-parentheses",
+    "reverse-words",
+    "climbing-stairs",
+    "binary-search",
+    "maximum-subarray",
+    "merge-intervals",
+    "longest-substring-without-repeating",
+    "number-of-islands",
+    "lru-cache",
+    "coin-change",
+    "top-k-frequent",
+    "kth-largest",
+    "product-except-self",
+    "longest-increasing-subsequence",
+    "trapping-rain-water",
+    "edit-distance",
+    "shortest-path",
+    "median-two-sorted-arrays",
+    "sliding-window-maximum",
+]
+
+WORDS = [
+    "uplink",
+    "ghost",
+    "cipher",
+    "relay",
+    "static",
+    "vault",
+    "signal",
+    "carbon",
+    "mirror",
+    "payload",
+    "vector",
+    "shadow",
+    "kernel",
+    "proxy",
+    "ember",
+]
 
 
-def two_sum_gen(rng: random.Random) -> list[str]:
+def ip(rng: random.Random) -> str:
+    return ".".join(str(rng.randint(1, 254)) for _ in range(4))
+
+
+# ----------------------------------------------------------------- dead drop
+def dead_drop(inp: str) -> str:
+    key, msg = (bytes.fromhex(x) for x in inp.split())
+    return bytes(b ^ key[i % len(key)] for i, b in enumerate(msg)).decode()
+
+
+def dead_drop_gen(rng: random.Random) -> list[str]:
     out = []
-    for n in (2, 3, 10, 1000, 50_000, 100_000, 100_000):
-        while True:
-            nums = rng.sample(range(-(10**9), 10**9), n)
-            i, j = sorted(rng.sample(range(n), 2))
-            target = nums[i] + nums[j]
-            s = set(nums)
-            if (
-                sum(1 for k, x in enumerate(nums) if target - x in s and nums.index(target - x) != k) == 2
-                or n > 1000
-            ):
-                break
-        out.append(f"{n}\n{arr(nums)}\n{target}\n")
+    for klen, words in ((1, 1), (3, 4), (8, 20), (16, 500), (255, 5000), (7, 20_000), (4096, 20_000)):
+        key = bytes(rng.randrange(256) for _ in range(klen))
+        text = " ".join(rng.choice(WORDS) for _ in range(words)).encode()
+        out.append(f"{key.hex()}\n{bytes(b ^ key[i % klen] for i, b in enumerate(text)).hex()}\n")
     return out
 
 
-# ----------------------------------------------------------------- valid parentheses
-def valid_parens(inp: str) -> str:
-    s = inp.strip()
-    pairs = {")": "(", "]": "[", "}": "{"}
-    st: list[str] = []
-    for c in s:
-        if c in "([{":
-            st.append(c)
-        elif not st or st.pop() != pairs[c]:
-            return "false"
-    return "true" if not st else "false"
+# ----------------------------------------------------------------- bad packets
+def bad_packets(inp: str) -> str:
+    t = inp.split()
+    bad = [
+        str(i // 2 + 1)
+        for i in range(0, 2 * int(t[0]), 2)
+        if sum(bytes.fromhex(t[i + 1])) % 256 != int(t[i + 2], 16)
+    ]
+    return " ".join(bad) or "CLEAN"
 
 
-def valid_parens_gen(rng: random.Random) -> list[str]:
-    def balanced(n: int) -> str:
-        out, st = [], []
-        for _ in range(n):
-            if st and (rng.random() < 0.5 or len(st) > n // 4):
-                out.append({"(": ")", "[": "]", "{": "}"}[st.pop()])
-            else:
-                c = rng.choice("([{")
-                st.append(c)
-                out.append(c)
-        while st:
-            out.append({"(": ")", "[": "]", "{": "}"}[st.pop()])
-        return "".join(out)
-
-    cases = ["()", "(]", "([)]", "{[]}", "((((", "]", balanced(10), balanced(1000), balanced(100_000)]
-    b = list(balanced(100_000))
-    b[rng.randrange(len(b))] = "("
-    cases.append("".join(b))
-    return [c + "\n" for c in cases]
-
-
-# ----------------------------------------------------------------- max subarray
-def max_subarray(inp: str) -> str:
-    t = ints(inp)
-    best, cur = -(10**18), 0
-    for x in t[1 : 1 + t[0]]:
-        cur = max(x, cur + x)
-        best = max(best, cur)
-    return str(best)
-
-
-def max_subarray_gen(rng: random.Random) -> list[str]:
+def bad_packets_gen(rng: random.Random) -> list[str]:
     out = []
-    for n in (1, 5, 100, 10_000, 200_000, 200_000):
-        xs = [rng.randint(-(10**4), 10**4) for _ in range(n)]
-        out.append(f"{n}\n{arr(xs)}\n")
-    out.append("4\n-5 -2 -9 -1\n")
-    return out
-
-
-# ----------------------------------------------------------------- climbing stairs
-def climb(inp: str) -> str:
-    n = int(inp)
-    a, b = 1, 1
-    for _ in range(n):
-        a, b = b, a + b
-    return str(a)
-
-
-def climb_gen(rng: random.Random) -> list[str]:
-    return [f"{n}\n" for n in (1, 2, 3, 10, 30, 45, 70, 90)]
-
-
-# ----------------------------------------------------------------- binary search
-def bsearch(inp: str) -> str:
-    import bisect
-
-    t = ints(inp)
-    n = t[0]
-    a = t[1 : 1 + n]
-    q = t[1 + n]
-    res = []
-    for x in t[2 + n : 2 + n + q]:
-        i = bisect.bisect_left(a, x)
-        res.append(str(i if i < n and a[i] == x else -1))
-    return "\n".join(res)
-
-
-def bsearch_gen(rng: random.Random) -> list[str]:
-    out = []
-    for n, q in ((1, 3), (10, 10), (1000, 1000), (200_000, 200_000)):
-        a = sorted(rng.sample(range(-(10**9), 10**9), n))
-        qs = [rng.choice(a) if rng.random() < 0.5 else rng.randint(-(10**9), 10**9) for _ in range(q)]
-        out.append(f"{n}\n{arr(a)}\n{q}\n{arr(qs)}\n")
-    return out
-
-
-# ----------------------------------------------------------------- merge intervals
-def merge_intervals(inp: str) -> str:
-    t = ints(inp)
-    n = t[0]
-    iv = sorted((t[1 + 2 * i], t[2 + 2 * i]) for i in range(n))
-    out: list[list[int]] = []
-    for s, e in iv:
-        if out and s <= out[-1][1]:
-            out[-1][1] = max(out[-1][1], e)
-        else:
-            out.append([s, e])
-    return f"{len(out)}\n" + "\n".join(f"{s} {e}" for s, e in out)
-
-
-def merge_intervals_gen(rng: random.Random) -> list[str]:
-    out = []
-    for n, span in ((1, 10), (5, 20), (100, 1000), (10_000, 10**6), (100_000, 10**9)):
+    for n, size, rate in (
+        (1, 1, 1.0),
+        (5, 4, 0.0),
+        (10, 8, 0.4),
+        (1000, 32, 0.1),
+        (5000, 100, 0.01),
+        (50_000, 8, 0.3),
+    ):
         lines = []
         for _ in range(n):
-            s = rng.randint(0, span)
-            lines.append(f"{s} {s + rng.randint(0, max(1, span // max(1, n // 4)))}")
+            data = bytes(rng.randrange(256) for _ in range(size))
+            off = rng.randint(1, 255) if rng.random() < rate else 0
+            lines.append(f"{data.hex()} {(sum(data) + off) % 256:02x}")
         out.append(f"{n}\n" + "\n".join(lines) + "\n")
-    out.append("3\n1 4\n4 5\n6 6\n")
     return out
 
 
-# ----------------------------------------------------------------- longest substring
-def longest_substring(inp: str) -> str:
-    s = inp.strip("\n")
-    last: dict[str, int] = {}
-    best = start = 0
-    for i, c in enumerate(s):
-        if c in last and last[c] >= start:
-            start = last[c] + 1
-        last[c] = i
-        best = max(best, i - start + 1)
-    return str(best)
+# ----------------------------------------------------------------- lockout
+def lockout(inp: str) -> str:
+    t = inp.split()
+    n, k = int(t[0]), int(t[1])
+    streak: Counter[str] = Counter()
+    locked: list[str] = []
+    seen = set()
+    for i in range(n):
+        src, res = t[2 + 2 * i], t[3 + 2 * i]
+        streak[src] = streak[src] + 1 if res == "FAIL" else 0
+        if streak[src] >= k and src not in seen:
+            seen.add(src)
+            locked.append(src)
+    return "\n".join(locked) or "NONE"
 
 
-def longest_substring_gen(rng: random.Random) -> list[str]:
-    import string
-
-    alpha = string.ascii_letters + string.digits
-    cases = ["a", "bbbbb", "pwwkew", "abcdefghijklmnopqrstuvwxyz", "dvdf"]
-    for n, k in ((1000, 5), (100_000, 26), (200_000, 62)):
-        cases.append("".join(rng.choice(alpha[:k]) for _ in range(n)))
-    return [c + "\n" for c in cases]
-
-
-# ----------------------------------------------------------------- number of islands
-def islands(inp: str) -> str:
-    lines = inp.split()
-    r, c = int(lines[0]), int(lines[1])
-    g = [list(row) for row in lines[2 : 2 + r]]
-    seen = [[False] * c for _ in range(r)]
-    count = 0
-    for i in range(r):
-        for j in range(c):
-            if g[i][j] == "1" and not seen[i][j]:
-                count += 1
-                stack = [(i, j)]
-                seen[i][j] = True
-                while stack:
-                    x, y = stack.pop()
-                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                        a, b = x + dx, y + dy
-                        if 0 <= a < r and 0 <= b < c and g[a][b] == "1" and not seen[a][b]:
-                            seen[a][b] = True
-                            stack.append((a, b))
-    return str(count)
-
-
-def islands_gen(rng: random.Random) -> list[str]:
+def lockout_gen(rng: random.Random) -> list[str]:
     out = []
-    for r, c, p in (
-        (1, 1, 1.0),
-        (3, 3, 0.5),
-        (50, 50, 0.4),
-        (500, 500, 0.45),
-        (1000, 1000, 0.6),
-        (1000, 1000, 0.3),
+    for n, k, hosts, p in (
+        (1, 1, 1, 1.0),
+        (10, 3, 2, 0.8),
+        (1000, 5, 20, 0.6),
+        (50_000, 8, 500, 0.5),
+        (200_000, 12, 3000, 0.6),
+        (1000, 1000, 5, 0.9),
     ):
-        rows = ["".join("1" if rng.random() < p else "0" for _ in range(c)) for _ in range(r)]
-        out.append(f"{r} {c}\n" + "\n".join(rows) + "\n")
-    # one giant snake-shaped island: punishes naive recursion depth
-    r = c = 600
-    rows = []
-    for i in range(r):
-        rows.append("1" * c if i % 2 == 0 else ("0" * (c - 1) + "1" if i % 4 == 1 else "1" + "0" * (c - 1)))
-    out.append(f"{r} {c}\n" + "\n".join(rows) + "\n")
+        pool = [ip(rng) for _ in range(hosts)]
+        rows = [f"{rng.choice(pool)} {'FAIL' if rng.random() < p else 'OK'}" for _ in range(n)]
+        out.append(f"{n} {k}\n" + "\n".join(rows) + "\n")
     return out
 
 
-# ----------------------------------------------------------------- LRU cache
-def lru(inp: str) -> str:
-    toks = inp.split()
-    cap, q = int(toks[0]), int(toks[1])
-    i = 2
-    cache: OrderedDict[int, int] = OrderedDict()
+# ----------------------------------------------------------------- bad free
+def bad_free(inp: str) -> str:
+    t = inp.split()
+    live = set()
+    for i in range(int(t[0])):
+        op, block = t[1 + 2 * i], t[2 + 2 * i]
+        if op == "alloc":
+            live.add(block)
+        elif block not in live:
+            return f"BAD {op.upper()} {i + 1}"
+        elif op == "free":
+            live.remove(block)
+    return f"LEAKS {len(live)}"
+
+
+def bad_free_gen(rng: random.Random) -> list[str]:
+    out = ["1\nfree 7\n", "3\nalloc 1\nfree 1\nuse 1\n"]
+    for n, broken in ((20, False), (1000, True), (100_000, False), (200_000, True)):
+        live: list[int] = []
+        rows: list[str] = []
+        fresh = 0
+        for _ in range(n):
+            roll = rng.random()
+            if not live or roll < 0.4:
+                fresh += 1
+                live.append(fresh)
+                rows.append(f"alloc {fresh}")
+                continue
+            j = rng.randrange(len(live))
+            live[j], live[-1] = live[-1], live[j]
+            rows.append(f"free {live.pop()}" if roll < 0.7 else f"use {live[-1]}")
+        if broken:
+            rows[-1] = f"{rng.choice(['use', 'free'])} {fresh + 1}"
+        out.append(f"{n}\n" + "\n".join(rows) + "\n")
+    return out
+
+
+# ----------------------------------------------------------------- route table
+def route_table(inp: str) -> str:
+    def num(a: str) -> int:
+        w, x, y, z = map(int, a.split("."))
+        return w << 24 | x << 16 | y << 8 | z
+
+    t = inp.split()
+    n, q = int(t[0]), int(t[1])
+    routes: dict[int, dict[int, str]] = {}
+    for i in range(n):
+        net, bits = t[2 + 2 * i].split("/")
+        routes.setdefault(int(bits), {})[num(net) >> (32 - int(bits))] = t[3 + 2 * i]
+    order = sorted(routes, reverse=True)
     out = []
-    for _ in range(q):
-        op = toks[i]
-        if op == "get":
-            k = int(toks[i + 1])
-            i += 2
-            if k in cache:
-                cache.move_to_end(k)
-                out.append(str(cache[k]))
-            else:
-                out.append("-1")
-        else:
-            k, v = int(toks[i + 1]), int(toks[i + 2])
-            i += 3
-            cache[k] = v
-            cache.move_to_end(k)
-            if len(cache) > cap:
-                cache.popitem(last=False)
+    for a in t[2 + 2 * n : 2 + 2 * n + q]:
+        v = num(a)
+        out.append(next((routes[b][v >> (32 - b)] for b in order if v >> (32 - b) in routes[b]), "DROP"))
     return "\n".join(out)
 
 
-def lru_gen(rng: random.Random) -> list[str]:
-    out = []
-    for cap, q, keys in (
-        (1, 6, 3),
-        (2, 20, 5),
-        (50, 1000, 100),
-        (1000, 200_000, 5000),
-        (3000, 200_000, 4000),
-    ):
-        ops = []
+def route_table_gen(rng: random.Random) -> list[str]:
+    def dotted(v: int) -> str:
+        return ".".join(str(v >> s & 255) for s in (24, 16, 8, 0))
+
+    out = ["1 2\n0.0.0.0/0 gw\n1.2.3.4\n255.255.255.255\n"]
+    for n, q in ((5, 10), (500, 1000), (20_000, 50_000), (50_000, 50_000)):
+        rows = {}
+        for i in range(n):
+            bits = rng.randint(4, 32)
+            rows[(rng.getrandbits(bits) << (32 - bits), bits)] = f"gw{i}"
+        nets = list(rows)
+        asks = []
         for _ in range(q):
-            k = rng.randint(1, keys)
-            if rng.random() < 0.5:
-                ops.append(f"get {k}")
-            else:
-                ops.append(f"put {k} {rng.randint(0, 10**9)}")
-        out.append(f"{cap} {q}\n" + "\n".join(ops) + "\n")
+            v, bits = rng.choice(nets)
+            asks.append(
+                dotted(
+                    v | rng.getrandbits(32 - bits)
+                    if bits < 32 and rng.random() < 0.7
+                    else rng.getrandbits(32)
+                )
+            )
+        table = "\n".join(f"{dotted(v)}/{b} {gw}" for (v, b), gw in rows.items())
+        out.append(f"{len(rows)} {q}\n{table}\n" + "\n".join(asks) + "\n")
     return out
 
 
-# ----------------------------------------------------------------- coin change
-def coin_change(inp: str) -> str:
-    t = ints(inp)
-    n, coins, amount = t[0], t[1 : 1 + t[0]], t[1 + t[0]]
-    inf = amount + 1
-    dp = [0] + [inf] * amount
-    for a in range(1, amount + 1):
-        for c in coins:
-            if c <= a and dp[a - c] + 1 < dp[a]:
-                dp[a] = dp[a - c] + 1
-    return str(dp[amount] if dp[amount] <= amount else -1)
+# ----------------------------------------------------------------- port scan
+def port_scan(inp: str) -> str:
+    t = inp.split()
+    n, w, k = int(t[0]), int(t[1]), int(t[2])
+    recent: dict[str, deque[tuple[int, str]]] = {}
+    ports: dict[str, Counter[str]] = {}
+    flagged: dict[str, None] = {}
+    for i in range(n):
+        ts, src, port = int(t[3 + 3 * i]), t[4 + 3 * i], t[5 + 3 * i]
+        dq, cnt = recent.setdefault(src, deque()), ports.setdefault(src, Counter())
+        dq.append((ts, port))
+        cnt[port] += 1
+        while dq[0][0] <= ts - w:
+            _, old = dq.popleft()
+            cnt[old] -= 1
+            if not cnt[old]:
+                del cnt[old]
+        if len(cnt) >= k:
+            flagged[src] = None
+    return "\n".join(flagged) or "NONE"
 
 
-def coin_change_gen(rng: random.Random) -> list[str]:
-    out = ["1\n2\n3\n", "1\n1\n0\n", "3\n186 419 83\n6249\n"]
-    for n, amt in ((5, 100), (10, 5000), (12, 10_000), (8, 10_000)):
-        coins = rng.sample(range(2, 500), n)
-        out.append(f"{n}\n{arr(coins)}\n{amt}\n")
-    return out
-
-
-# ----------------------------------------------------------------- LIS
-def lis(inp: str) -> str:
-    import bisect
-
-    t = ints(inp)
-    tails: list[int] = []
-    for x in t[1 : 1 + t[0]]:
-        i = bisect.bisect_left(tails, x)
-        if i == len(tails):
-            tails.append(x)
-        else:
-            tails[i] = x
-    return str(len(tails))
-
-
-def lis_gen(rng: random.Random) -> list[str]:
+def port_scan_gen(rng: random.Random) -> list[str]:
     out = []
-    for n in (1, 8, 1000, 100_000, 200_000):
-        out.append(f"{n}\n{arr([rng.randint(-(10**9), 10**9) for _ in range(n)])}\n")
-    out.append(f"200000\n{arr(list(range(200_000)))}\n")
+    for n, w, k, hosts, nports in (
+        (1, 1, 1, 1, 1),
+        (20, 5, 3, 2, 6),
+        (2000, 50, 6, 20, 40),
+        (100_000, 5000, 30, 100, 60),
+        (150_000, 100_000, 320, 200, 600),
+        (100_000, 10**9, 780, 5, 800),
+    ):
+        pool = [ip(rng) for _ in range(hosts)]
+        ts = 0
+        rows = []
+        for _ in range(n):
+            ts += rng.randint(0, 2)
+            rows.append(f"{ts} {rng.choice(pool)} {rng.randint(1, nports)}")
+        out.append(f"{n} {w} {k}\n" + "\n".join(rows) + "\n")
     return out
 
 
-# ----------------------------------------------------------------- top k frequent
-def top_k(inp: str) -> str:
-    t = ints(inp)
-    n, k = t[0], t[1]
-    cnt = Counter(t[2 : 2 + n])
-    best = sorted(cnt.items(), key=lambda kv: (-kv[1], kv[0]))[:k]
-    return arr([v for v, _ in best])
+# ----------------------------------------------------------------- reassembly
+def reassembly(inp: str) -> str:
+    t = inp.split()
+    size, n = int(t[0]), int(t[1])
+    buf = bytearray(size)
+    for i in range(n):
+        at, data = int(t[2 + 2 * i]), t[3 + 2 * i].encode()
+        buf[at : at + len(data)] = data
+    gap = buf.find(0)
+    return buf.decode() if gap < 0 else f"GAP {gap}"
 
 
-def top_k_gen(rng: random.Random) -> list[str]:
+def reassembly_gen(rng: random.Random) -> list[str]:
     out = []
-    for n, k, vals in ((1, 1, 1), (6, 2, 3), (1000, 10, 50), (200_000, 100, 10_000), (200_000, 1, 2)):
-        xs = [int(rng.paretovariate(1.2)) % vals for _ in range(n)]
-        k = min(k, len(set(xs)))
-        out.append(f"{n} {k}\n{arr(xs)}\n")
+    for size, step, lost in (
+        (1, 1, 0),
+        (30, 5, 0),
+        (30, 5, 1),
+        (5000, 20, 0),
+        (200_000, 40, 0),
+        (200_000, 40, 3),
+    ):
+        text = "".join(rng.choice("abcdefghijklmnopqrstuvwxyz0123456789") for _ in range(size))
+        parts = [(i, text[i : i + step + rng.randint(0, step)]) for i in range(0, size, step)]
+        for _ in range(lost):
+            del parts[(j := rng.randrange(1, len(parts) - 1)) - 1 : j + 1]
+        parts += rng.sample(parts, len(parts) // 4)
+        rng.shuffle(parts)
+        out.append(f"{size} {len(parts)}\n" + "\n".join(f"{i} {d}" for i, d in parts) + "\n")
     return out
 
 
-# ----------------------------------------------------------------- trapping rain water
-def trap(inp: str) -> str:
+# ----------------------------------------------------------------- lateral movement
+def lateral_movement(inp: str) -> str:
     t = ints(inp)
-    h = t[1 : 1 + t[0]]
-    left, right = 0, len(h) - 1
-    lmax = rmax = water = 0
-    while left < right:
-        if h[left] < h[right]:
-            lmax = max(lmax, h[left])
-            water += lmax - h[left]
-            left += 1
-        else:
-            rmax = max(rmax, h[right])
-            water += rmax - h[right]
-            right -= 1
-    return str(water)
+    n, m = t[0], t[1]
+    adj: list[list[int]] = [[] for _ in range(n + 1)]
+    for i in range(m):
+        adj[t[2 + 2 * i]].append(t[3 + 2 * i])
+    dist = {1: 0}
+    dq = deque([1])
+    while dq:
+        u = dq.popleft()
+        for v in adj[u]:
+            if v not in dist:
+                dist[v] = dist[u] + 1
+                dq.append(v)
+    return str(dist.get(n, "CONTAINED"))
 
 
-def trap_gen(rng: random.Random) -> list[str]:
-    out = ["1\n5\n", "3\n2 0 2\n"]
-    for n in (100, 10_000, 200_000):
-        out.append(f"{n}\n{arr([rng.randint(0, 10**5) for _ in range(n)])}\n")
-    out.append(f"200000\n{arr([min(i, 200_000 - i) for i in range(200_000)])}\n")
+def lateral_movement_gen(rng: random.Random) -> list[str]:
+    out = ["1 0\n", "2 1\n2 1\n"]
+    for n, m in ((10, 25), (1000, 2500), (100_000, 200_000)):
+        rows = [f"{rng.randint(1, n)} {rng.randint(1, n)}" for _ in range(m - 4)]
+        rows += [f"{rng.randint(1, n)} {n}" for _ in range(4)]
+        out.append(f"{n} {m}\n" + "\n".join(rows) + "\n")
+    chain = 100_000
+    out.append(f"{chain} {chain - 1}\n" + "\n".join(f"{i} {i + 1}" for i in range(1, chain)) + "\n")
     return out
 
 
-# ----------------------------------------------------------------- edit distance
-def edit_distance(inp: str) -> str:
-    lines = inp.split("\n")
-    a, b = lines[0].strip(), lines[1].strip() if len(lines) > 1 else ""
-    prev = list(range(len(b) + 1))
-    for i in range(1, len(a) + 1):
-        cur = [i] + [0] * len(b)
-        for j in range(1, len(b) + 1):
-            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] != b[j - 1]))
-        prev = cur
-    return str(prev[-1])
+# ----------------------------------------------------------------- implant
+def implant(inp: str) -> str:
+    prog = [line.split() for line in inp.strip().split("\n")[1:]]
+    reg = dict.fromkeys("ABCD", 0)
+    out: list[str] = []
+    pc = steps = 0
+    while 0 <= pc < len(prog):
+        if steps == 100_000:
+            out.append("HUNG")
+            break
+        steps += 1
+        op, r, *arg = prog[pc]
+        pc += 1
+        if op == "SET":
+            reg[r] = int(arg[0])
+        elif op == "ADD":
+            reg[r] = (reg[r] + reg[arg[0]]) % 2**32
+        elif op == "SUB":
+            reg[r] = (reg[r] - reg[arg[0]]) % 2**32
+        elif op == "OUT":
+            out.append(str(reg[r]))
+        elif reg[r]:
+            pc += int(arg[0]) - 1
+    return "\n".join(out) or "SILENT"
 
 
-def edit_distance_gen(rng: random.Random) -> list[str]:
-    out = ["horse\nros\n", "intention\nexecution\n", "a\na\n", "abc\n\n"]
-    for n, m in ((50, 60), (500, 400), (2000, 2000)):
-        a = "".join(rng.choice("acgt") for _ in range(n))
-        b = "".join(rng.choice("acgt") for _ in range(m))
-        out.append(f"{a}\n{b}\n")
-    return out
+def implant_gen(rng: random.Random) -> list[str]:
+    progs = [
+        ["SET A 1"],
+        ["SET A 0", "SET B 1", "SUB A B", "OUT A"],
+        ["SET A 1", "JNZ A 0"],
+        ["SET A 49998", "SET B 1", "SUB A B", "JNZ A -1", "OUT A"],
+        ["SET A 30000", "SET B 1", "OUT A", "SUB A B", "JNZ A -2"],
+        ["SET A 1", "SET B 40", "SET C 1", "ADD A A", "OUT A", "SUB B C", "JNZ B -3"],
+    ]
+    for n in (30, 200):
+        prog = []
+        for _ in range(n):
+            r, s = rng.choice("ABCD"), rng.choice("ABCD")
+            prog.append(
+                rng.choice(
+                    [
+                        f"SET {r} {rng.randint(0, 99)}",
+                        f"ADD {r} {s}",
+                        f"SUB {r} {s}",
+                        f"OUT {r}",
+                        f"JNZ {r} {rng.randint(1, 6)}",
+                    ]
+                )
+            )
+        progs.append(prog)
+    return [f"{len(p)}\n" + "\n".join(p) + "\n" for p in progs]
 
 
-# ----------------------------------------------------------------- dijkstra
-def dijkstra(inp: str) -> str:
+# ----------------------------------------------------------------- zero day
+def zero_day(inp: str) -> str:
     t = ints(inp)
     n, m = t[0], t[1]
     adj: list[list[tuple[int, int]]] = [[] for _ in range(n + 1)]
     for i in range(m):
-        u, v, w = t[2 + 3 * i], t[3 + 3 * i], t[4 + 3 * i]
-        adj[u].append((v, w))
-        adj[v].append((u, w))
-    dist = [-1] * (n + 1)
-    pq = [(0, 1)]
-    best = [10**18] * (n + 1)
+        u, v, c = t[2 + 3 * i : 5 + 3 * i]
+        adj[u].append((v, c))
+        adj[v].append((u, c))
+    # state = node, or node + n + 1 once the exploit is spent
+    off = n + 1
+    best = [10**18] * (2 * off)
     best[1] = 0
+    pq = [(0, 1)]
     while pq:
-        d, u = heapq.heappop(pq)
-        if d > best[u]:
+        d, s = heapq.heappop(pq)
+        if d > best[s]:
             continue
-        for v, w in adj[u]:
-            if d + w < best[v]:
-                best[v] = d + w
-                heapq.heappush(pq, (best[v], v))
-    for i in range(1, n + 1):
-        dist[i] = best[i] if best[i] < 10**18 else -1
-    return arr(dist[1:])
+        used = s >= off
+        if s - off * used == n:
+            return str(d)
+        for v, c in adj[s - off * used]:
+            for nd, ns in ((d + c, v + off * used),) if used else ((d + c, v), (d, v + off)):
+                if nd < best[ns]:
+                    best[ns] = nd
+                    heapq.heappush(pq, (nd, ns))
+    return "-1"
 
 
-def dijkstra_gen(rng: random.Random) -> list[str]:
-    out = ["1 0\n", "3 1\n1 2 5\n"]
-    for n, m in ((10, 20), (1000, 5000), (50_000, 150_000), (100_000, 200_000)):
-        edges = [f"{rng.randint(1, n)} {rng.randint(1, n)} {rng.randint(1, 10**6)}" for _ in range(m)]
-        out.append(f"{n} {m}\n" + "\n".join(edges) + "\n")
+def zero_day_gen(rng: random.Random) -> list[str]:
+    out = ["1 0\n", "2 1\n1 2 9\n", "3 1\n1 2 5\n"]
+    for n, m in ((8, 14), (1000, 3000), (30_000, 60_000)):
+        extra = m - (n - 1)
+        rows = [(rng.randint(max(1, i - 50), i - 1), i) for i in range(2, n + 1)]
+        rows += [(rng.randint(1, n), rng.randint(1, n)) for _ in range(extra)]
+        rng.shuffle(rows)
+        out.append(f"{n} {m}\n" + "\n".join(f"{u} {v} {rng.randint(1, 10**6)}" for u, v in rows) + "\n")
     return out
 
 
-# ----------------------------------------------------------------- median of two sorted arrays
-def median_two(inp: str) -> str:
+# ----------------------------------------------------------------- blast radius
+def blast_radius(inp: str) -> str:
     t = ints(inp)
-    n = t[0]
-    a = t[1 : 1 + n]
-    m = t[1 + n]
-    b = t[2 + n : 2 + n + m]
-    merged = sorted(a + b)
-    k = len(merged)
-    med = merged[k // 2] if k % 2 else (merged[k // 2 - 1] + merged[k // 2]) / 2
-    return f"{med:.5f}"
+    n, m = t[0], t[1]
+    adj: list[list[tuple[int, int]]] = [[] for _ in range(n + 1)]
+    for i in range(m):
+        u, v = t[2 + 2 * i], t[3 + 2 * i]
+        adj[u].append((v, i + 1))
+        adj[v].append((u, i + 1))
+    seen = [0] * (n + 1)
+    low = [0] * (n + 1)
+    cuts = []
+    clock = 0
+    for root in range(1, n + 1):
+        if seen[root]:
+            continue
+        clock += 1
+        seen[root] = low[root] = clock
+        stack = [(root, 0, iter(adj[root]))]
+        while stack:
+            u, via, it = stack[-1]
+            for v, e in it:
+                if e == via:
+                    continue
+                if seen[v]:
+                    low[u] = min(low[u], seen[v])
+                else:
+                    clock += 1
+                    seen[v] = low[v] = clock
+                    stack.append((v, e, iter(adj[v])))
+                    break
+            else:
+                stack.pop()
+                if stack:
+                    p = stack[-1][0]
+                    low[p] = min(low[p], low[u])
+                    if low[u] > seen[p]:
+                        cuts.append(via)
+    return f"{len(cuts)}\n{arr(sorted(cuts))}"
 
 
-def median_two_gen(rng: random.Random) -> list[str]:
-    out = ["1\n1\n1\n2\n", "0\n\n1\n7\n", "2\n1 3\n1\n2\n"]
-    for n, m in ((10, 11), (1000, 0), (100_000, 100_001)):
-        a = sorted(rng.randint(-(10**6), 10**6) for _ in range(n))
-        b = sorted(rng.randint(-(10**6), 10**6) for _ in range(m))
-        out.append(f"{n}\n{arr(a)}\n{m}\n{arr(b)}\n")
+def blast_radius_gen(rng: random.Random) -> list[str]:
+    out = ["2 1\n1 2\n", "2 2\n1 2\n2 1\n", "4 0\n"]
+    for n, m in ((12, 14), (2000, 2300), (100_000, 120_000)):
+        rows = [(rng.randint(max(1, i - 30), i - 1), i) for i in range(2, n + 1)]
+        rows += [(rng.randint(1, n), rng.randint(1, n)) for _ in range(m - n + 1)]
+        rng.shuffle(rows)
+        out.append(f"{n} {m}\n" + "\n".join(f"{u} {v}" for u, v in rows) + "\n")
+    chain = 100_000
+    out.append(f"{chain} {chain - 1}\n" + "\n".join(f"{i} {i + 1}" for i in range(1, chain)) + "\n")
     return out
 
 
-# ----------------------------------------------------------------- sliding window max
-def window_max(inp: str) -> str:
-    from collections import deque
-
+# ----------------------------------------------------------------- last transmission
+def last_transmission(inp: str) -> str:
     t = ints(inp)
-    n, k = t[0], t[1]
-    xs = t[2 : 2 + n]
-    dq: deque[int] = deque()
-    out = []
-    for i, x in enumerate(xs):
-        while dq and xs[dq[-1]] <= x:
-            dq.pop()
-        dq.append(i)
-        if dq[0] <= i - k:
-            dq.popleft()
-        if i >= k - 1:
-            out.append(xs[dq[0]])
-    return arr(out)
+    n, cap = t[0], t[1]
+    best = [0] * (cap + 1)
+    for i in range(n):
+        size, value = t[2 + 2 * i], t[3 + 2 * i]
+        if size <= cap:
+            best[size:] = [
+                max(a, b + value) for a, b in zip(best[size:], best[: cap + 1 - size], strict=True)
+            ]
+    return str(best[cap])
 
 
-def window_max_gen(rng: random.Random) -> list[str]:
-    out = ["1 1\n5\n", "5 5\n1 2 3 4 5\n"]
-    for n, k in ((100, 3), (100_000, 1000), (200_000, 100_000), (200_000, 2)):
-        out.append(f"{n} {k}\n{arr([rng.randint(-(10**9), 10**9) for _ in range(n)])}\n")
+def last_transmission_gen(rng: random.Random) -> list[str]:
+    out = ["1 5\n6 100\n", "3 10\n5 10\n5 10\n6 19\n"]
+    for n, cap in ((10, 50), (60, 5000), (100, 50_000), (100, 50_000)):
+        rows = [f"{rng.randint(1, max(2, cap // 5))} {rng.randint(1, 10**6)}" for _ in range(n)]
+        out.append(f"{n} {cap}\n" + "\n".join(rows) + "\n")
     return out
 
-
-# ----------------------------------------------------------------- reverse words
-def reverse_words(inp: str) -> str:
-    return " ".join(reversed(inp.split()))
-
-
-def reverse_words_gen(rng: random.Random) -> list[str]:
-    words = ["sandbox", "forge", "judge", "queue", "redis", "verdict", "kernel", "cgroup", "seccomp"]
-    out = ["  hello   world  \n", "a\n"]
-    for n in (10, 1000, 100_000):
-        out.append(" ".join(rng.choice(words) for _ in range(n)) + "\n")
-    return out
-
-
-# ----------------------------------------------------------------- kth largest
-def kth_largest(inp: str) -> str:
-    t = ints(inp)
-    n, k = t[0], t[1]
-    return str(heapq.nlargest(k, t[2 : 2 + n])[-1])
-
-
-def kth_largest_gen(rng: random.Random) -> list[str]:
-    out = ["1 1\n42\n"]
-    for n, k in ((10, 3), (1000, 1000), (200_000, 1), (200_000, 100_000)):
-        out.append(f"{n} {k}\n{arr([rng.randint(-(10**9), 10**9) for _ in range(n)])}\n")
-    return out
-
-
-# ----------------------------------------------------------------- product except self
-def product_except(inp: str) -> str:
-    t = ints(inp)
-    n, xs = t[0], t[1 : 1 + t[0]]
-    mod = 10**9 + 7
-    pre = [1] * (n + 1)
-    for i, x in enumerate(xs):
-        pre[i + 1] = pre[i] * x % mod
-    out = [0] * n
-    suf = 1
-    for i in range(n - 1, -1, -1):
-        out[i] = pre[i] * suf % mod
-        suf = suf * xs[i] % mod
-    return arr(out)
-
-
-def product_except_gen(rng: random.Random) -> list[str]:
-    out = ["2\n3 4\n", "4\n0 1 2 3\n"]
-    for n in (10, 1000, 200_000):
-        out.append(f"{n}\n{arr([rng.randint(0, 10**9) for _ in range(n)])}\n")
-    return out
-
-
-TWO_SUM_MD = r"""
-Given an array of $n$ **distinct** integers `nums` and an integer `target`, return the
-indices $i < j$ of the two numbers such that $\text{nums}_i + \text{nums}_j = \text{target}$.
-Exactly one valid answer exists.
-
-### Input
-- Line 1: $n$ $(2 \le n \le 10^5)$
-- Line 2: $n$ integers $\text{nums}_i$ $(|\text{nums}_i| \le 10^9)$
-- Line 3: `target`
-
-### Output
-Print `i j` (0-based, $i < j$).
-
-> An $O(n^2)$ scan will not pass the largest tests. Can you do it in $O(n)$?
-"""
 
 PROBLEMS: list[Spec] = [
     Spec(
-        "two-sum",
-        "Two Sum",
+        "dead-drop",
+        "Dead Drop",
         "easy",
-        ["array", "hash-table"],
-        TWO_SUM_MD,
-        [("4\n2 7 11 15\n9\n", "nums[0] + nums[1] = 2 + 7 = 9"), ("3\n3 2 4\n6\n", None)],
-        two_sum_gen,
-        two_sum,
+        ["crypto"],
+        r"""
+An agent left a message encrypted with a repeating XOR key. Byte $i$ of the message was XORed with
+byte $i \bmod |key|$ of the key. You have both. Recover the text.
+
+### Input
+- Line 1: the key, as hex $(1 \le |key| \le 4096$ bytes$)$
+- Line 2: the encrypted message, as hex $(1 \le |msg| \le 2 \cdot 10^5$ bytes$)$
+
+### Output
+The message. It contains only lowercase letters and single spaces.
+""",
+        [
+            ("2a\n4d4245595e\n", "4d ^ 2a = 67, which is the letter `g`"),
+            ("01ff\n6f90\n", "the key repeats every two bytes"),
+        ],
+        dead_drop_gen,
+        dead_drop,
     ),
     Spec(
-        "valid-parentheses",
-        "Valid Parentheses",
+        "bad-packets",
+        "Bad Packets",
         "easy",
-        ["stack", "string"],
+        ["packets"],
         r"""
-Given a string containing only the characters `()[]{}`, decide whether it is **valid**:
-every opening bracket is closed by the same type of bracket, in the correct order.
+Someone is altering traffic in transit. Every packet carries a one-byte checksum: the sum of its payload
+bytes, modulo 256. Find the packets whose checksum does not match.
 
 ### Input
-A single line, the string $s$ $(1 \le |s| \le 2 \cdot 10^5)$.
+- Line 1: $n$ $(1 \le n \le 5 \cdot 10^4)$
+- Next $n$ lines: `payload checksum`, both hex. All payloads together are at most $5 \cdot 10^5$ bytes.
 
 ### Output
-`true` or `false`.
+The positions of the altered packets, counted from 1, separated by spaces. Print `CLEAN` if there are none.
 """,
-        [("()[]{}\n", None), ("(]\n", "the `(` is closed by `]`")],
-        valid_parens_gen,
-        valid_parens,
+        [("3\n0a0b 15\nffff fe\n0102 04\n", "01 + 02 = 03, but packet 3 claims 04"), ("1\n00 00\n", None)],
+        bad_packets_gen,
+        bad_packets,
     ),
     Spec(
-        "reverse-words",
-        "Reverse Words in a String",
+        "lockout",
+        "Lockout",
         "easy",
-        ["string"],
+        ["logs"],
         r"""
-Reverse the order of the words in a sentence. Words are separated by one or more spaces;
-print them separated by exactly one space with no leading or trailing spaces.
+You are watching a login server. Lock out an address the moment it fails $k$ times **in a row**. A successful
+login from that address resets its streak. Attempts from other addresses do not matter.
 
 ### Input
-One line of at most $10^6$ characters.
+- Line 1: $n$ $k$ $(1 \le k \le n \le 2 \cdot 10^5)$
+- Next $n$ lines, in time order: `address OK` or `address FAIL`
 
 ### Output
-The words in reverse order.
-""",
-        [("the sky is blue\n", None), ("  hello world  \n", "extra spaces are dropped")],
-        reverse_words_gen,
-        reverse_words,
-    ),
-    Spec(
-        "climbing-stairs",
-        "Climbing Stairs",
-        "easy",
-        ["dynamic-programming", "math"],
-        r"""
-You are climbing a staircase with $n$ steps. Each move climbs either $1$ or $2$ steps.
-In how many distinct ways can you reach the top?
-
-The answer is $F_{n+1}$, the $(n+1)$-th Fibonacci number - it may exceed 64 bits for large $n$!
-
-### Input
-$n$ $(1 \le n \le 90)$
-
-### Output
-The number of ways.
-""",
-        [("2\n", "1+1 or 2"), ("3\n", "1+1+1, 1+2, 2+1")],
-        climb_gen,
-        climb,
-    ),
-    Spec(
-        "binary-search",
-        "Binary Search",
-        "easy",
-        ["array", "binary-search"],
-        r"""
-Given a sorted array of $n$ distinct integers and $q$ queries, print for each query the index of the
-value in the array, or `-1` if it is absent.
-
-### Input
-- $n$, then $n$ sorted integers
-- $q$, then $q$ query values $(1 \le n, q \le 2 \cdot 10^5)$
-
-### Output
-One line per query.
-""",
-        [("5\n-1 0 3 5 9\n2\n9 2\n", "9 is at index 4, 2 is absent")],
-        bsearch_gen,
-        bsearch,
-    ),
-    Spec(
-        "maximum-subarray",
-        "Maximum Subarray",
-        "medium",
-        ["array", "dynamic-programming"],
-        r"""
-Find the contiguous, non-empty subarray with the largest sum and print that sum.
-
-### Input
-$n$ $(1 \le n \le 2 \cdot 10^5)$ followed by $n$ integers in $[-10^4, 10^4]$.
-
-### Output
-The maximum subarray sum.
-""",
-        [("9\n-2 1 -3 4 -1 2 1 -5 4\n", "[4, -1, 2, 1] has sum 6")],
-        max_subarray_gen,
-        max_subarray,
-    ),
-    Spec(
-        "merge-intervals",
-        "Merge Intervals",
-        "medium",
-        ["array", "sorting"],
-        r"""
-Merge all overlapping intervals (intervals that touch, like $[1,4]$ and $[4,5]$, overlap).
-
-### Input
-$n$ $(1 \le n \le 10^5)$, then $n$ lines `start end` with $0 \le \text{start} \le \text{end} \le 2\cdot10^9$.
-
-### Output
-The number of merged intervals $k$, then $k$ lines `start end` sorted by start.
-""",
-        [("4\n1 3\n2 6\n8 10\n15 18\n", "[1,3] and [2,6] overlap into [1,6]")],
-        merge_intervals_gen,
-        merge_intervals,
-    ),
-    Spec(
-        "longest-substring-without-repeating",
-        "Longest Substring Without Repeating Characters",
-        "medium",
-        ["string", "sliding-window", "hash-table"],
-        r"""
-Given a string $s$, find the length of the longest substring without repeating characters.
-
-### Input
-One line, $0 \le |s| \le 2 \cdot 10^5$, letters and digits.
-
-### Output
-The length.
-""",
-        [("abcabcbb\n", "`abc`"), ("pwwkew\n", "`wke` - note `pwke` is a subsequence, not a substring")],
-        longest_substring_gen,
-        longest_substring,
-    ),
-    Spec(
-        "number-of-islands",
-        "Number of Islands",
-        "medium",
-        ["graph", "bfs", "dfs", "matrix"],
-        r"""
-Given an $r \times c$ grid of `1` (land) and `0` (water), count the islands. An island is a maximal group
-of land cells connected horizontally or vertically.
-
-### Input
-`r c` $(1 \le r, c \le 1000)$, then $r$ lines of $c$ characters.
-
-### Output
-The number of islands.
-
-> Watch out: a single snake-shaped island can be $\Theta(rc)$ cells long. Naive recursion will blow the stack.
-""",
-        [("4 5\n11000\n11000\n00100\n00011\n", None)],
-        islands_gen,
-        islands,
-        time_limit_ms=2000,
-    ),
-    Spec(
-        "lru-cache",
-        "LRU Cache",
-        "medium",
-        ["design", "hash-table", "linked-list"],
-        r"""
-Simulate a **Least Recently Used** cache of capacity `cap`.
-
-- `get k`: print the value of key `k` if present (this marks it as most recently used), else `-1`.
-- `put k v`: insert or update `k`. If the cache exceeds `cap`, evict the least recently used key.
-
-Both operations must run in $O(1)$ amortized time.
-
-### Input
-`cap q` $(1 \le \text{cap} \le 3000,\ 1 \le q \le 2\cdot10^5)$, then $q$ operations.
-
-### Output
-One line per `get`.
+Each locked address once, one per line, in the order they were locked. Print `NONE` if nobody was.
 """,
         [
             (
-                "2 9\nput 1 1\nput 2 2\nget 1\nput 3 3\nget 2\nput 4 4\nget 1\nget 3\nget 4\n",
-                "`put 3` evicts key 2 (key 1 was used more recently)",
+                "6 2\n10.0.0.1 FAIL\n10.0.0.2 FAIL\n10.0.0.1 OK\n10.0.0.2 FAIL\n10.0.0.1 FAIL\n10.0.0.1 FAIL\n",
+                "10.0.0.2 reaches two in a row first; 10.0.0.1 had its streak reset once",
             )
         ],
-        lru_gen,
-        lru,
+        lockout_gen,
+        lockout,
     ),
     Spec(
-        "coin-change",
-        "Coin Change",
+        "bad-free",
+        "Bad Free",
+        "easy",
+        ["memory"],
+        r"""
+You recovered the allocator log of a crashed implant. Find the first memory error in it.
+
+- `alloc x` makes block $x$ live. The log never allocates a block that is already live.
+- `use x` and `free x` are errors if $x$ is not live. `free x` ends its life.
+
+### Input
+$n$ $(1 \le n \le 2 \cdot 10^5)$, then $n$ operations, one per line.
+
+### Output
+`BAD USE i` or `BAD FREE i` for the first error, where $i$ is the line of the operation counted from 1.
+If there is no error, print `LEAKS c`, where $c$ is the number of blocks still live.
+""",
+        [
+            ("4\nalloc 1\nfree 1\nfree 1\nalloc 2\n", "operation 3 frees block 1 twice"),
+            ("3\nalloc 1\nalloc 2\nfree 1\n", "block 2 was never freed"),
+        ],
+        bad_free_gen,
+        bad_free,
+    ),
+    Spec(
+        "route-table",
+        "Route Table",
         "medium",
+        ["network"],
+        r"""
+Rebuild a seized router. Each route is a network in CIDR form and a gateway. An address belongs to `a.b.c.d/p`
+when their first $p$ bits are equal. If several routes match, the one with the **longest** prefix wins.
+
+### Input
+- Line 1: $n$ $q$ $(1 \le n, q \le 5 \cdot 10^4)$
+- Next $n$ lines: `network/p gateway`, all networks distinct
+- Next $q$ lines: an address to look up
+
+### Output
+For each address, its gateway, or `DROP` if no route matches.
+
+> Checking every route for every address is $2.5 \cdot 10^9$ comparisons. There are only 33 prefix lengths.
+""",
+        [
+            (
+                "2 3\n10.0.0.0/8 core\n10.1.0.0/16 lab\n10.1.2.3\n10.9.9.9\n8.8.8.8\n",
+                "10.1.2.3 matches both routes and /16 is longer",
+            )
+        ],
+        route_table_gen,
+        route_table,
+        time_limit_ms=2000,
+    ),
+    Spec(
+        "port-scan",
+        "Port Scan",
+        "medium",
+        ["logs", "network"],
+        r"""
+A scanner gives itself away by touching many different ports in a short time. Flag a source as soon as the
+connections it made in the last $w$ seconds hit at least $k$ **distinct** ports. For a connection at time $t$,
+the last $w$ seconds are the times in $(t-w,\ t]$.
+
+### Input
+- Line 1: $n$ $w$ $k$ $(1 \le n \le 1.5 \cdot 10^5,\ 1 \le w \le 10^9)$
+- Next $n$ lines: `time source port`, times never decrease
+
+### Output
+Each flagged source once, one per line, in the order they were flagged. Print `NONE` if there are none.
+""",
+        [
+            (
+                "5 10 3\n0 1.1.1.1 22\n4 1.1.1.1 80\n5 2.2.2.2 80\n9 1.1.1.1 443\n30 2.2.2.2 22\n",
+                "1.1.1.1 touches 22, 80 and 443 within 10 seconds",
+            ),
+            (
+                "3 5 2\n0 1.1.1.1 22\n5 1.1.1.1 80\n6 1.1.1.1 80\n",
+                "at time 5 the connection at time 0 is already too old",
+            ),
+        ],
+        port_scan_gen,
+        port_scan,
+        time_limit_ms=2000,
+    ),
+    Spec(
+        "reassembly",
+        "Reassembly",
+        "medium",
+        ["packets"],
+        r"""
+You captured a file as fragments: out of order, some repeated, some overlapping. Overlapping fragments always
+agree. Put the file back together, or report where it first breaks.
+
+### Input
+- Line 1: the file length $L$ and the number of fragments $n$ $(1 \le L \le 2 \cdot 10^5)$
+- Next $n$ lines: `offset data`, lowercase letters and digits, never past the end of the file.
+  All data together is at most $10^6$ characters.
+
+### Output
+The file, or `GAP x` where $x$ is the smallest offset that no fragment covers.
+""",
+        [("8 3\n5 k01\n0 upl\n2 lin\n", None), ("6 2\n0 abc\n4 ef\n", "offset 3 is missing")],
+        reassembly_gen,
+        reassembly,
+    ),
+    Spec(
+        "lateral-movement",
+        "Lateral Movement",
+        "medium",
+        ["network", "graph"],
+        r"""
+Host 1 is compromised. If host $u$ trusts its session to host $v$, an intruder on $u$ can move to $v$ in one hop.
+Trust is one-way. How many hops until they reach host $n$, the vault?
+
+### Input
+- Line 1: $n$ $m$ $(1 \le n \le 10^5,\ 0 \le m \le 2 \cdot 10^5)$
+- Next $m$ lines: `u v`, the intruder can move from $u$ to $v$
+
+### Output
+The smallest number of hops, or `CONTAINED` if the vault cannot be reached.
+""",
+        [("4 4\n1 2\n2 3\n3 4\n2 4\n", "1, 2, 4"), ("3 2\n1 2\n3 2\n", "trust is one-way, so 3 is safe")],
+        lateral_movement_gen,
+        lateral_movement,
+    ),
+    Spec(
+        "implant",
+        "Implant",
+        "medium",
+        ["emulation"],
+        r"""
+You pulled bytecode off a device. Emulate it and record what it says. The chip has four 32-bit unsigned
+registers `A B C D`, all starting at 0. Arithmetic wraps modulo $2^{32}$.
+
+- `SET r v` puts the number $v$ in $r$
+- `ADD r s` and `SUB r s` add or subtract register $s$ to or from $r$
+- `OUT r` prints $r$
+- `JNZ r k` moves $k$ instructions from here if $r$ is not 0 (`JNZ A -1` goes back one), otherwise continues
+
+The program stops when it runs past either end. If it is still running after 100000 executed instructions, kill it.
+
+### Input
+$n$ $(1 \le n \le 1000)$, then $n$ instructions, one per line.
+
+### Output
+Every printed value on its own line, followed by `HUNG` if you had to kill it.
+If there is nothing to print, print `SILENT`.
+""",
+        [
+            ("5\nSET A 3\nSET B 1\nOUT A\nSUB A B\nJNZ A -2\n", "counts down from 3"),
+            ("2\nSET A 1\nJNZ A 0\n", "jumps to itself forever"),
+        ],
+        implant_gen,
+        implant,
+        time_limit_ms=2000,
+    ),
+    Spec(
+        "zero-day",
+        "Zero Day",
+        "hard",
+        ["network", "graph"],
+        r"""
+Every link in this network costs time to break through. You also hold one zero-day: it opens a single link of your
+choice for free, once. Links work in both directions. How fast can you get from host 1 to host $n$?
+
+### Input
+- Line 1: $n$ $m$ $(1 \le n \le 3 \cdot 10^4,\ 0 \le m \le 6 \cdot 10^4)$
+- Next $m$ lines: `u v c` with $1 \le c \le 10^6$. Repeated links and links from a host to itself may appear.
+
+### Output
+The smallest total cost, or `-1` if host $n$ cannot be reached.
+
+> The most expensive link on the cheapest path is not always the right one to skip.
+""",
+        [("4 4\n1 2 5\n2 4 5\n1 3 1\n3 4 100\n", "skip the link that costs 100: the total is 1")],
+        zero_day_gen,
+        zero_day,
+        time_limit_ms=2000,
+    ),
+    Spec(
+        "blast-radius",
+        "Blast Radius",
+        "hard",
+        ["network", "graph"],
+        r"""
+Some cables are single points of failure: cut one and machines that could talk no longer can. Find them all before
+someone else does.
+
+### Input
+- Line 1: $n$ $m$ $(1 \le n \le 10^5,\ 0 \le m \le 1.2 \cdot 10^5)$
+- Next $m$ lines: `u v`, a cable between $u$ and $v$. Two machines may share several cables, and a cable may
+  loop back to its own machine. The network may already be in pieces.
+
+### Output
+The number of critical cables, then on the next line their positions in the input, counted from 1, in increasing order.
+
+> A chain of $10^5$ machines will overflow a recursive search.
+""",
+        [("4 4\n1 2\n2 3\n3 1\n3 4\n", "the first three cables form a loop, so only cable 4 is critical")],
+        blast_radius_gen,
+        blast_radius,
+        time_limit_ms=2000,
+    ),
+    Spec(
+        "last-transmission",
+        "Last Transmission",
+        "hard",
         ["dynamic-programming"],
         r"""
-Given coin denominations and an `amount`, print the fewest coins needed to make up exactly that amount,
-or `-1` if impossible. You have infinitely many coins of each kind.
+The relay is about to go dark and only $C$ megabytes will get through. Each file has a size and an intelligence
+value, and half a file is worthless. Choose what to send.
 
 ### Input
-$n$ $(1 \le n \le 12)$, then $n$ coin values, then `amount` $(0 \le \text{amount} \le 10^4)$.
+- Line 1: $n$ $C$ $(1 \le n \le 100,\ 1 \le C \le 5 \cdot 10^4)$
+- Next $n$ lines: `size value`, both at least 1 and at most $10^6$
 
 ### Output
-The minimum number of coins.
+The greatest total value you can send.
 """,
-        [("3\n1 2 5\n11\n", "5 + 5 + 1"), ("1\n2\n3\n", None)],
-        coin_change_gen,
-        coin_change,
+        [("3 5\n2 3\n3 4\n4 5\n", "send the first two files")],
+        last_transmission_gen,
+        last_transmission,
         time_limit_ms=2000,
-    ),
-    Spec(
-        "top-k-frequent",
-        "Top K Frequent Elements",
-        "medium",
-        ["hash-table", "heap", "sorting"],
-        r"""
-Print the $k$ most frequent values, ordered by frequency (descending), breaking ties by value (ascending).
-
-### Input
-`n k`, then $n$ integers $(1 \le n \le 2\cdot10^5)$.
-
-### Output
-$k$ space-separated values.
-""",
-        [("6 2\n1 1 1 2 2 3\n", None)],
-        top_k_gen,
-        top_k,
-    ),
-    Spec(
-        "kth-largest",
-        "Kth Largest Element",
-        "medium",
-        ["heap", "quickselect"],
-        r"""
-Find the $k$-th largest element (not the $k$-th distinct!) in an unsorted array.
-
-### Input
-`n k` $(1 \le k \le n \le 2\cdot10^5)$, then $n$ integers.
-
-### Output
-The $k$-th largest value.
-""",
-        [("6 2\n3 2 1 5 6 4\n", None)],
-        kth_largest_gen,
-        kth_largest,
-    ),
-    Spec(
-        "product-except-self",
-        "Product of Array Except Self",
-        "medium",
-        ["array", "prefix-sum"],
-        r"""
-For each index $i$ print $\prod_{j \ne i} \text{nums}_j \bmod (10^9+7)$ **without using division**
-(values may be zero).
-
-### Input
-$n$ $(2 \le n \le 2\cdot10^5)$, then $n$ integers in $[0, 10^9]$.
-
-### Output
-$n$ space-separated values.
-""",
-        [("4\n1 2 3 4\n", "24 = 2·3·4, 12 = 1·3·4, ...")],
-        product_except_gen,
-        product_except,
-    ),
-    Spec(
-        "longest-increasing-subsequence",
-        "Longest Increasing Subsequence",
-        "hard",
-        ["dynamic-programming", "binary-search"],
-        r"""
-Print the length of the longest **strictly** increasing subsequence.
-
-### Input
-$n$ $(1 \le n \le 2\cdot10^5)$, then $n$ integers.
-
-### Output
-The LIS length.
-
-> The classic $O(n^2)$ DP times out. Aim for $O(n \log n)$ (patience sorting).
-""",
-        [("8\n10 9 2 5 3 7 101 18\n", "`2 3 7 101`")],
-        lis_gen,
-        lis,
-    ),
-    Spec(
-        "trapping-rain-water",
-        "Trapping Rain Water",
-        "hard",
-        ["two-pointers", "stack", "array"],
-        r"""
-Given $n$ non-negative bar heights (each bar has width 1), compute how much water is trapped after it rains.
-
-### Input
-$n$ $(1 \le n \le 2\cdot10^5)$, then $n$ heights in $[0, 10^5]$.
-
-### Output
-Total trapped water.
-""",
-        [("12\n0 1 0 2 1 0 1 3 2 1 2 1\n", None)],
-        trap_gen,
-        trap,
-    ),
-    Spec(
-        "edit-distance",
-        "Edit Distance",
-        "hard",
-        ["dynamic-programming", "string"],
-        r"""
-Print the minimum number of single-character insertions, deletions and substitutions that turn word
-$a$ into word $b$ (Levenshtein distance).
-
-$$
-D_{i,j} = \min\bigl(D_{i-1,j}+1,\; D_{i,j-1}+1,\; D_{i-1,j-1} + [a_i \ne b_j]\bigr)
-$$
-
-### Input
-Two lines, $a$ and $b$ $(0 \le |a|, |b| \le 2000)$.
-
-### Output
-The distance.
-""",
-        [("horse\nros\n", "horse → rorse → rose → ros")],
-        edit_distance_gen,
-        edit_distance,
-        time_limit_ms=3000,
-    ),
-    Spec(
-        "shortest-path",
-        "Shortest Paths (Dijkstra)",
-        "hard",
-        ["graph", "shortest-path", "heap"],
-        r"""
-Given an undirected weighted graph with $n$ nodes and $m$ edges, print the shortest distance from node 1
-to every node, or `-1` if unreachable.
-
-### Input
-`n m` $(1 \le n \le 10^5,\ 0 \le m \le 2\cdot10^5)$, then $m$ lines `u v w` with $1 \le w \le 10^6$.
-Multi-edges and self-loops may appear.
-
-### Output
-$n$ space-separated distances.
-""",
-        [("4 4\n1 2 1\n2 3 2\n1 3 5\n3 4 1\n", "1→2→3 costs 3, cheaper than the direct edge")],
-        dijkstra_gen,
-        dijkstra,
-        time_limit_ms=2000,
-    ),
-    Spec(
-        "median-two-sorted-arrays",
-        "Median of Two Sorted Arrays",
-        "hard",
-        ["binary-search", "divide-and-conquer"],
-        r"""
-Given two sorted arrays $A$ and $B$, print the median of the combined multiset. Answers within
-$10^{-6}$ (absolute or relative) are accepted.
-
-### Input
-$n$, then $n$ sorted integers; $m$, then $m$ sorted integers. $n + m \ge 1$.
-
-### Output
-The median.
-""",
-        [("2\n1 3\n1\n2\n", "merged = [1,2,3]"), ("2\n1 2\n2\n3 4\n", "(2 + 3) / 2 = 2.5")],
-        median_two_gen,
-        median_two,
-        checker="float",
-    ),
-    Spec(
-        "sliding-window-maximum",
-        "Sliding Window Maximum",
-        "hard",
-        ["deque", "sliding-window", "monotonic-queue"],
-        r"""
-For every window of size $k$ sliding over the array from left to right, print the maximum.
-
-### Input
-`n k` $(1 \le k \le n \le 2\cdot10^5)$, then $n$ integers.
-
-### Output
-$n - k + 1$ space-separated maxima.
-""",
-        [("8 3\n1 3 -1 -3 5 3 6 7\n", None)],
-        window_max_gen,
-        window_max,
     ),
 ]

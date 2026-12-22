@@ -53,3 +53,24 @@ access to queue contents (defense in depth).
 * **Side channels** (timing, cache) between concurrent sandboxes on one host.
 * **Admin accounts** are powerful (they define tests). Their actions are
   audited, and they can't execute code outside the sandbox.
+
+## Pentest log (2026-12)
+
+Live attack run against the composed stack. Everything below was reproduced,
+fixed and covered by `tests/api/test_pentest.py` or the Playwright suite.
+
+| Finding | Fix |
+|---|---|
+| Open redirect after login via `?next=/\evil.com` | resolve the target and compare origins |
+| Per-IP limits bypassed with a forged `X-Forwarded-For` | the header is only trusted from `FORWARDED_ALLOW_IPS` |
+| Parallel requests exceeded the in-flight job cap | atomic slot reservation in Redis (Lua) |
+| One refresh token used in parallel minted several sessions | atomic claim; browser tabs take turns with a lock |
+| Hidden test data readable one byte at a time through the exit code | exit code and runtime-error message masked for hidden tests |
+| Chunked bodies, and any body to `/admin`, dodged the 1 MB cap | received bytes are counted; 64 MB needs an admin token |
+| `ADMIN` could be registered next to `admin` | case-insensitive username check |
+| NUL bytes, lone surrogates, huge offsets, non-ASCII CSRF headers gave 500s | handled as client errors |
+| Default secrets are public and ports were open to the LAN | ports bind to 127.0.0.1; production refuses placeholder admin passwords |
+| Live-update streams had no concurrent cap per user | 10 per user |
+
+Still open by design: a program can signal a little about hidden input through
+its run time and memory use, which are shown to the user.

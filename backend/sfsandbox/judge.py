@@ -64,7 +64,10 @@ class TestOutcome:
         if self.hidden:  # never leak hidden test data/outputs
             d["stdout"] = ""
             d["stderr"] = ""
-            d["message"] = "" if self.verdict == Verdict.WRONG_ANSWER else self.message
+            # The program picks its exit code, so showing it would let it report hidden input.
+            d["exit_code"] = 0
+            if self.verdict in (Verdict.WRONG_ANSWER, Verdict.RUNTIME_ERROR):
+                d["message"] = ""
         return d
 
 
@@ -101,7 +104,7 @@ class PlaygroundResult:
 
 
 def _text(b: bytes, limit: int = PREVIEW_BYTES) -> str:
-    s = b[:limit].decode("utf-8", errors="replace")
+    s = b[:limit].decode("utf-8", errors="replace").replace("\0", "\ufffd")  # Postgres text has no NUL
     return s + ("\n…[truncated]" if len(b) > limit else "")
 
 

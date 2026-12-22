@@ -122,3 +122,13 @@ building blocks it would reuse.
 * Transitive advisories (postcss via Next, katex via remark-math, dompurify
   via monaco-editor) are pinned to patched versions with npm `overrides`;
   `npm audit --omit=dev` reports 0 vulnerabilities.
+
+## D16 - Cybercore redesign and original missions
+The violet/cyan glass look became cybercore: blue-black, electric cyan with
+magenta fringing, HUD corner brackets, scanlines, square corners, Michroma
+headings and JetBrains Mono for everything else. Almost all of it is
+`styles/tokens.css` plus base rules in `globals.css`. The UI says Targets,
+Console, Ranks and LVL 1-3; routes, API fields and verdict names are unchanged.
+The 20 classic interview problems were replaced by 12 original missions;
+`scripts/seed.py` deletes the old slugs (`RETIRED`) and their submissions, then
+rebuilds the leaderboard. Problems added by admins are untouched.

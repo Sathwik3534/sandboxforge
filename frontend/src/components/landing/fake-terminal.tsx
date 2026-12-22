@@ -5,12 +5,12 @@ import { useEffect, useState } from "react";
 import { spring } from "@/lib/motion";
 
 const CODE = [
-  [{ t: "def ", c: "kw" }, { t: "two_sum", c: "fn" }, { t: "(nums, target):", c: "" }],
-  [{ t: "    seen = {}", c: "" }],
-  [{ t: "    for ", c: "kw" }, { t: "i, x ", c: "" }, { t: "in ", c: "kw" }, { t: "enumerate(nums):", c: "" }],
-  [{ t: "        if ", c: "kw" }, { t: "target - x ", c: "" }, { t: "in ", c: "kw" }, { t: "seen:", c: "" }],
-  [{ t: "            return ", c: "kw" }, { t: "seen[target - x], i", c: "" }],
-  [{ t: "        seen[x] = i", c: "" }],
+  [{ t: "def ", c: "kw" }, { t: "decode", c: "fn" }, { t: "(key, msg):", c: "" }],
+  [{ t: "    out = []", c: "" }],
+  [{ t: "    for ", c: "kw" }, { t: "i, b ", c: "" }, { t: "in ", c: "kw" }, { t: "enumerate(msg):", c: "" }],
+  [{ t: "        k = key[i % len(key)]", c: "" }],
+  [{ t: "        out.append(b ^ k)", c: "" }],
+  [{ t: "    return ", c: "kw" }, { t: "bytes(out)", c: "" }],
 ];
 const FULL = CODE.map((l) => l.map((s) => s.t).join(""));
 const TOTAL_CHARS = FULL.reduce((a, l) => a + l.length + 1, 0);
@@ -22,7 +22,7 @@ const STEPS = [
   { label: "running", detail: "9 tests · fresh container each", ms: 0 },
 ];
 
-const COLORS: Record<string, string> = { kw: "text-[#c4b5fd]", fn: "text-[#67e8f9]", "": "text-fg" };
+const COLORS: Record<string, string> = { kw: "text-accent", fn: "text-easy", "": "text-fg" };
 
 export function FakeTerminal() {
   const reduce = useReducedMotion();
@@ -82,12 +82,9 @@ export function FakeTerminal() {
   const typing = chars < TOTAL_CHARS;
 
   return (
-    <div className="glass relative overflow-hidden rounded-2xl bg-bg-elevated/70 shadow-lg" role="img" aria-label="Animated demo: a two-sum solution is typed, queued, compiled, run in a sandbox and accepted.">
+    <div className="glass relative overflow-hidden rounded-2xl bg-bg-elevated/70 shadow-lg" role="img" aria-label="Animated demo: a decryption routine is typed, queued, compiled, run in a sandbox and accepted.">
       <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-        <span className="size-3 rounded-full bg-[#ff5f57]" />
-        <span className="size-3 rounded-full bg-[#febc2e]" />
-        <span className="size-3 rounded-full bg-[#28c840]" />
-        <span className="ml-3 font-mono text-xs text-fg-subtle">solution.py — sandboxforge</span>
+        <span className="font-mono text-xs text-fg-subtle">specimen.py // sealed</span>
       </div>
       <div className="grid gap-0 font-mono text-[13px] leading-6 md:grid-cols-[1fr]">
         <pre className="min-h-[170px] px-5 pt-4" aria-hidden>

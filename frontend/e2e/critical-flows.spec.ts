@@ -2,16 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 
 const PASSWORD = "e2e-password-123";
 
-const ACCEPTED = `import sys
-t = list(map(int, sys.stdin.read().split()))
-n = t[0]; a = t[1:1+n]; g = t[1+n]
-seen = {}
-for i, x in enumerate(a):
-    if g - x in seen:
-        print(seen[g - x], i); break
-    seen.setdefault(x, i)
+const ACCEPTED = `n = int(input())
+bad = []
+for i in range(1, n + 1):
+    data, check = input().split()
+    if sum(bytes.fromhex(data)) % 256 != int(check, 16):
+        bad.append(i)
+print(*bad or ["CLEAN"])
 `;
-const WRONG = `print("0 1")\n`;
+const WRONG = `print("CLEAN")\n`;
 
 function uniqueUser() {
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -31,7 +30,7 @@ async function signUp(page: Page) {
 }
 
 async function submitCode(page: Page, code: string) {
-  await page.goto("/problems/two-sum");
+  await page.goto("/problems/bad-packets");
   // Monaco is loaded lazily; wait until the global API and a model exist.
   await page.waitForFunction(() => (window as unknown as { monaco?: { editor: { getModels(): unknown[] } } }).monaco?.editor.getModels().length);
   await page.getByTestId("language-select").selectOption("python");
@@ -48,9 +47,9 @@ test("sign up, sign out and sign back in", async ({ page }) => {
   const u = await signUp(page);
   await page.getByRole("button", { name: u.username }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
 
-  await page.goto("/login");
+  await page.goto("/login?next=/%5Cevil.example"); // must not leave the site after login
   await page.waitForLoadState("networkidle");
   await page.getByLabel("Email or username").fill(u.username);
   await page.getByLabel("Password").fill("wrong-password");
@@ -79,4 +78,18 @@ test("submit a wrong answer and see the failing case", async ({ page }) => {
   await expect(verdict).toHaveAttribute("data-verdict", "WA");
   await expect(verdict).toContainText("Wrong Answer");
   await expect(page.getByText(/Failing case #\d+/)).toBeVisible();
+});
+
+test("filter by topic on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/problems?topic=memory");
+  await expect(page.getByRole("link", { name: /Bad Free/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Dead Drop/ })).toHaveCount(0);
+  await page.getByRole("link", { name: /Bad Free/ }).click();
+  await expect(page.getByTestId("submit")).toBeInViewport({ ratio: 1 }); // was pushed off-screen on phones
+  await page.getByRole("link", { name: /Next target/ }).click();
+  await expect(page).toHaveURL(/\/problems\/route-table$/);
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("menuitem", { name: "Ranks" }).click();
+  await expect(page).toHaveURL(/\/leaderboard$/);
 });

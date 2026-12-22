@@ -39,12 +39,12 @@ export default function LeaderboardPage() {
   return (
     <div className="mx-auto max-w-[900px] px-4 py-10 sm:px-6">
       <div className="flex items-center gap-3">
-        <div className="grid size-11 place-items-center rounded-2xl bg-accent-gradient shadow-[var(--glow)]">
-          <Trophy className="size-5 text-white" />
+        <div className="grid size-11 place-items-center rounded-2xl bg-accent-gradient">
+          <Trophy className="size-5 text-[var(--accent-fg)]" />
         </div>
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Leaderboard</h1>
-          <p className="text-sm text-fg-muted">Ranked by problems solved, then penalty (20 per wrong attempt before AC).</p>
+          <h1 className="text-3xl font-semibold tracking-tight">Ranks</h1>
+          <p className="text-sm text-fg-muted">Ranked by targets cleared, then penalty (20 per wrong attempt before AC).</p>
         </div>
       </div>
 

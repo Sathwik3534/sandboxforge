@@ -4,7 +4,7 @@
 
 # SandboxForge
 
-**A LeetCode-style online judge built around a hardened, disposable sandbox,
+**A cybercore code-testing site built around a hardened, disposable sandbox,
 queue-based horizontal scaling, and a UI that is actually nice to use.**
 
 Python · C++20 · Java 21 · Node 22 &nbsp;|&nbsp; FastAPI · Redis Streams · Postgres · Docker/gVisor · Next.js · Framer Motion
@@ -27,7 +27,7 @@ Python · C++20 · Java 21 · Node 22 &nbsp;|&nbsp; FastAPI · Redis Streams · 
     <td width="50%"><img src="docs/img/landing-light.jpg" alt="Landing page in the light theme" /></td>
   </tr>
   <tr>
-    <td align="center"><sub>20 curated problems with tags and live acceptance rates</sub></td>
+    <td align="center"><sub>12 original missions with topics and live survival rates</sub></td>
     <td align="center"><sub>Light theme (animated theme switch)</sub></td>
   </tr>
 </table>
@@ -54,8 +54,8 @@ Around that core sits a production-shaped platform:
   detection, CSRF double-submit + Origin checks, strict nonce CSP, sanitized
   Markdown/KaTeX, IDOR-proof submission access, audit log. See the
   [threat model](docs/THREAT_MODEL.md).
-* **Product** - 20 curated problems (two-sum, LRU cache, Dijkstra, edit
-  distance, median of two sorted arrays with a float checker, …), playground,
+* **Product** - 12 original cyber missions (XOR dead drops, port-scan detection,
+  packet reassembly, bytecode emulation, bridge finding, …), playground,
   leaderboard with animated rank changes, GitHub-style activity heatmap,
   command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>), Monaco with Vim mode, admin
   panel with a test-case editor.
@@ -117,7 +117,7 @@ node scripts/screenshots.mjs                 # re-capture the README screenshots
 Measured end to end (client submit → verdict observed by the client) with
 `loadtest/bench.py` on one machine (16 vCPU, Docker Desktop/WSL2, 7.4 GB VM),
 2 judge slots per worker, a burst of 48 Python submissions to
-`reverse-words` (1 compile + 7 test containers each = 384 sandboxes per run):
+`reverse-words`, a problem since replaced (1 compile + 7 test containers each = 384 sandboxes per run):
 
 <!-- BENCH:START -->
 | workers | judge slots | submissions/s | sandboxed tests/s | speed-up | p50 verdict latency | p95 verdict latency | accepted |

@@ -16,12 +16,12 @@ import time
 
 import httpx
 
-AC_SRC = "import sys\nt=list(map(int,sys.stdin.read().split()))\nn=t[0];a=t[1:1+n];g=t[1+n]\nseen={}\nfor i,x in enumerate(a):\n    if g-x in seen:\n        print(seen[g-x],i);break\n    seen.setdefault(x,i)\n"
-WA_SRC = "print('0 1')\n"
+AC_SRC = 'n = int(input())\nbad = []\nfor i in range(1, n + 1):\n    data, check = input().split()\n    if sum(bytes.fromhex(data)) % 256 != int(check, 16):\n        bad.append(i)\nprint(*bad or ["CLEAN"])\n'
+WA_SRC = "print('CLEAN')\n"
 CPP_AC = """#include <bits/stdc++.h>
 using namespace std;
-int main(){int n;cin>>n;vector<long long>a(n);for(auto&x:a)cin>>x;long long t;cin>>t;unordered_map<long long,int>m;
-for(int i=0;i<n;i++){auto it=m.find(t-a[i]);if(it!=m.end()){printf("%d %d\\n",it->second,i);return 0;}m.emplace(a[i],i);}}"""
+int main(){int n,any=0;cin>>n;for(int i=1;i<=n;i++){string p,c;cin>>p>>c;int s=0;
+for(size_t j=0;j<p.size();j+=2)s+=stoi(p.substr(j,2),0,16);if(s%256!=stoi(c,0,16)){cout<<i<<' ';any=1;}}if(!any)cout<<"CLEAN";}"""
 
 
 class Session:
@@ -63,7 +63,7 @@ def main() -> int:
     for label, lang, src, want in (("python AC", "python", AC_SRC, "AC"), ("python WA", "python", WA_SRC, "WA"),
                                    ("cpp AC", "cpp", CPP_AC, "AC")):
         t0 = time.time()
-        r = s.post("/submissions", {"problem_slug": "two-sum", "language": lang, "source": src})
+        r = s.post("/submissions", {"problem_slug": "bad-packets", "language": lang, "source": src})
         assert r.status_code == 202, r.text
         sid = r.json()["id"]
         events = follow(s, "submissions", sid)

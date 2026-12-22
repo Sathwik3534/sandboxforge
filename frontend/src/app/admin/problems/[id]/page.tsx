@@ -121,7 +121,7 @@ export default function AdminProblemEditor() {
         <Card className="space-y-4 p-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <Input id="title" label="Title" value={form.title} onChange={(e) => set("title", e.target.value)} />
-            <Input id="slug" label="Slug" value={form.slug} onChange={(e) => set("slug", e.target.value)} placeholder="two-sum" />
+            <Input id="slug" label="Slug" value={form.slug} onChange={(e) => set("slug", e.target.value)} placeholder="dead-drop" />
           </div>
           <div className="grid gap-4 sm:grid-cols-4">
             <label className="space-y-1.5 text-[13px] text-fg-muted">

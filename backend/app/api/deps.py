@@ -23,7 +23,7 @@ def redis_dep() -> Redis:
 RedisDep = Annotated[Redis, Depends(redis_dep)]
 
 
-def _token_from(request: Request) -> str | None:
+def token_from(request: Request) -> str | None:
     auth = request.headers.get("authorization", "")
     if auth.lower().startswith("bearer "):
         return auth[7:].strip()
@@ -31,7 +31,7 @@ def _token_from(request: Request) -> str | None:
 
 
 async def current_user_optional(request: Request, db: DB) -> User | None:
-    token = _token_from(request)
+    token = token_from(request)
     if not token:
         return None
     claims = decode_access_token(token)

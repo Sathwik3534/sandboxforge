@@ -148,6 +148,19 @@ async def active_count(r: Redis, user_id: str) -> int:
     return int(await r.scard(f"sf:active:{user_id}"))
 
 
+_RESERVE_LUA = """
+if redis.call('SCARD', KEYS[1]) >= tonumber(ARGV[2]) then return 0 end
+redis.call('SADD', KEYS[1], ARGV[1])
+redis.call('EXPIRE', KEYS[1], 600)
+return 1
+"""
+
+
+async def reserve(r: Redis, owner: str, item: str, limit: int) -> bool:
+    """Atomically take one of the owner's slots; free it with mark_inactive()."""
+    return bool(await r.eval(_RESERVE_LUA, 1, f"sf:active:{owner}", item, str(limit)))  # type: ignore[misc]
+
+
 async def mark_active(r: Redis, user_id: str, job_id: str) -> None:
     key = f"sf:active:{user_id}"
     await r.sadd(key, job_id)

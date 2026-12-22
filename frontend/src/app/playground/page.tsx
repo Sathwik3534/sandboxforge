@@ -54,7 +54,7 @@ export default function PlaygroundPage() {
         <ResizablePanel defaultSize="60" minSize="30" className="glass flex flex-col overflow-hidden rounded-[var(--radius-lg)]">
           <div className="flex items-center gap-2 border-b border-border px-3 py-2">
             <Terminal className="size-4 text-accent" />
-            <span className="mr-2 text-sm font-medium">Playground</span>
+            <span className="mr-2 text-sm font-medium">Console</span>
             {languages.data ? <LanguageSelect languages={languages.data} value={lang} onChange={setLang} /> : <Skeleton className="h-8 w-32" />}
             <Button variant="ghost" size="sm" onClick={() => setVim(!vim)} aria-pressed={vim} className={cn(vim && "text-accent")}>
               <Keyboard /> Vim

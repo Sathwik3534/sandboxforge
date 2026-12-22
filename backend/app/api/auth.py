@@ -4,7 +4,8 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import DB, CurrentUser, RedisDep
 from app.core.config import get_settings
@@ -45,13 +46,18 @@ async def _issue(db: DB, resp: Response, user: User, family: uuid.UUID | None = 
 async def signup(body: SignupIn, request: Request, response: Response, db: DB, r: RedisDep) -> User:
     await enforce(r, f"auth:ip:{client_ip(request)}", get_settings().auth_rate_per_min, what="auth attempts")
     exists = await db.scalar(
-        select(User.id).where(or_(User.email == body.email.lower(), User.username == body.username))
+        select(User.id).where(
+            or_(User.email == body.email.lower(), func.lower(User.username) == body.username.lower())
+        )
     )
     if exists:
         raise HTTPException(409, "Email or username already taken")
     user = User(email=body.email.lower(), username=body.username, password_hash=hash_password(body.password))
     db.add(user)
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError as exc:  # lost a race with an identical signup
+        raise HTTPException(409, "Email or username already taken") from exc
     await _issue(db, response, user)
     return user
 
@@ -83,7 +89,14 @@ async def refresh(request: Request, response: Response, db: DB) -> User:
     now = datetime.now(UTC)
     if tok is None:
         raise HTTPException(401, "Invalid refresh token")
-    if tok.revoked or tok.used_at is not None:
+    # Atomic claim: of several parallel requests with one token, only the first may rotate it.
+    claimed = await db.scalar(
+        update(RefreshToken)
+        .where(RefreshToken.id == tok.id, RefreshToken.used_at.is_(None), RefreshToken.revoked.is_(False))
+        .values(used_at=now)
+        .returning(RefreshToken.id)
+    )
+    if claimed is None:
         # Reuse of a rotated token => likely theft. Kill the whole session family.
         await db.execute(
             update(RefreshToken).where(RefreshToken.family_id == tok.family_id).values(revoked=True)
@@ -96,7 +109,6 @@ async def refresh(request: Request, response: Response, db: DB) -> User:
     user = await db.get(User, tok.user_id)
     if user is None or not user.is_active:
         raise HTTPException(401, "Invalid refresh token")
-    tok.used_at = now
     await _issue(db, response, user, family=tok.family_id)
     return user
 

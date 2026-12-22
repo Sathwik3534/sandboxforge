@@ -28,9 +28,10 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE = ["docker", "compose", "-f", str(ROOT / "docker-compose.yml"), "-f", str(ROOT / "docker-compose.bench.yml")]
 
-# Accepted Python solution for reverse-words (2 samples + 5 hidden = 7 tests)
-SOURCE = "import sys\nprint(' '.join(reversed(sys.stdin.read().split())))\n"
-PROBLEM = "reverse-words"
+# Accepted Python solution for dead-drop (2 samples + 7 hidden)
+SOURCE = 'import sys\nkey, msg = (bytes.fromhex(x) for x in sys.stdin.read().split())\nprint(bytes(b ^ key[i % len(key)] for i, b in enumerate(msg)).decode())\n'
+PROBLEM = "dead-drop"
+TESTS = 9
 
 
 def scale(n: int) -> None:
@@ -78,7 +79,7 @@ async def burst(api: str, n: int) -> dict:
         "submissions": n,
         "wall_s": round(wall, 2),
         "throughput_per_s": round(n / wall, 3),
-        "tests_per_s": round(n * 7 / wall, 2),
+        "tests_per_s": round(n * TESTS / wall, 2),
         "p50_s": round(statistics.median(lat), 2),
         "p95_s": round(lat[min(len(lat) - 1, int(0.95 * len(lat)))], 2),
         "accepted": sum(r["verdict"] == "AC" for r in results),

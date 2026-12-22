@@ -55,7 +55,7 @@ export function CommandPalette() {
           <Dialog.Portal forceMount>
             <Dialog.Overlay asChild forceMount>
               <m.div
-                className="fixed inset-0 z-[90] bg-black/50 backdrop-blur-sm"
+                className="fixed inset-0 z-[90] bg-black/50"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
@@ -75,14 +75,14 @@ export function CommandPalette() {
                     <Search className="size-4 text-fg-subtle" />
                     <Command.Input
                       autoFocus
-                      placeholder="Jump to a problem, page or action…"
+                      placeholder="Target, page or action"
                       className="h-12 w-full bg-transparent text-[15px] text-fg outline-none placeholder:text-fg-subtle"
                     />
                     <span className="kbd">Esc</span>
                   </div>
                   <Command.List className="max-h-[52vh] overflow-y-auto p-2">
                     <Command.Empty className="px-3 py-8 text-center text-sm text-fg-subtle">No results.</Command.Empty>
-                    <Command.Group heading="Problems">
+                    <Command.Group heading="Targets">
                       {problems === null
                         ? [0, 1, 2].map((i) => <div key={i} className="skeleton mx-2 my-2 h-7" />)
                         : problems.map((p) => (
@@ -95,10 +95,10 @@ export function CommandPalette() {
                     </Command.Group>
                     <Command.Group heading="Navigate">
                       <Item onSelect={() => go("/playground")}>
-                        <PlayCircle /> Playground
+                        <PlayCircle /> Console
                       </Item>
                       <Item onSelect={() => go("/leaderboard")}>
-                        <Trophy /> Leaderboard
+                        <Trophy /> Ranks
                       </Item>
                       {user && (
                         <Item onSelect={() => go(`/u/${user.username}`)}>

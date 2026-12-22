@@ -28,7 +28,7 @@ export default function ProfilePage() {
   return (
     <m.div variants={stagger(0.06)} initial="hidden" animate="show" className="mx-auto max-w-[1000px] space-y-5 px-4 py-10 sm:px-6">
       <m.div variants={fadeUp} className="flex items-center gap-4">
-        <div className="grid size-16 place-items-center rounded-2xl bg-accent-gradient text-2xl font-semibold uppercase text-white shadow-[var(--glow)]">
+        <div className="grid size-16 place-items-center rounded-2xl bg-accent-gradient text-2xl font-semibold uppercase text-[var(--accent-fg)]">
           {p.username[0]}
         </div>
         <div>

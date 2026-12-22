@@ -13,8 +13,8 @@ const ORDER: Phase[] = ["queued", "compiling", "running", "done"];
 
 async function celebrate() {
   const confetti = (await import("canvas-confetti")).default;
-  const colors = ["#8b5cf6", "#22d3ee", "#34d399", "#a78bfa"];
-  const base = { colors, disableForReducedMotion: true, ticks: 220, scalar: 0.9 };
+  const colors = ["#00f0ff", "#ff2bd6", "#e6f6ff"];
+  const base = { colors, shapes: ["square" as const], disableForReducedMotion: true, ticks: 220, scalar: 0.9 };
   confetti({ ...base, particleCount: 70, spread: 70, startVelocity: 42, origin: { x: 0.72, y: 0.55 } });
   window.setTimeout(() => confetti({ ...base, particleCount: 40, spread: 110, startVelocity: 30, origin: { x: 0.72, y: 0.5 } }), 180);
 }
@@ -71,7 +71,7 @@ function Chips({ total, tests, current, phase }: { total: number; tests: TestRes
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
             className={cn(
               "relative grid h-6 min-w-8 place-items-center rounded-md px-1.5 font-mono text-[10px]",
-              t ? "text-white" : "text-fg-subtle",
+              t ? "text-[var(--accent-fg)]" : "text-fg-subtle",
               running && "text-accent ring-1 ring-accent/40",
               t && !ok && "ring-2 ring-danger/40",
             )}
@@ -202,7 +202,7 @@ export function VerdictPanel({
                 <span
                   className={cn(
                     "grid size-9 place-items-center rounded-xl",
-                    accepted ? "bg-success text-white" : VERDICT_META[verdict].tone === "warning" ? "bg-warning text-black" : "bg-danger text-white",
+                    accepted ? "bg-success text-[var(--accent-fg)]" : VERDICT_META[verdict].tone === "warning" ? "bg-warning text-[var(--accent-fg)]" : "bg-danger text-[var(--accent-fg)]",
                   )}
                 >
                   {accepted ? <Check className="size-5" /> : VERDICT_META[verdict].tone === "warning" ? <AlertTriangle className="size-5" /> : <X className="size-5" />}

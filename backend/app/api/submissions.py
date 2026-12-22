@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from redis.asyncio import Redis
 from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import selectinload
 from sse_starlette.sse import EventSourceResponse
 
@@ -26,6 +27,7 @@ from app.services.ratelimit import client_ip, enforce
 router = APIRouter(tags=["submissions"])
 
 SSE_MAX_LIFETIME_S = 300
+SSE_MAX_PER_USER = 10
 PLAYGROUND_TTL_S = 3600
 
 
@@ -54,8 +56,9 @@ def to_out(s: Submission, viewer: User) -> SubmissionOut:
 
 
 async def _abuse_checks(
-    r: Redis, request: Request, user: User, kind: str, source: str, stdin: str = ""
+    r: Redis, request: Request, user: User, kind: str, job_id: str, source: str, stdin: str = ""
 ) -> None:
+    """Raises if the request must be refused; otherwise the job holds one of the user's slots."""
     s = get_settings()
     if len(source.encode("utf-8")) > s.max_source_bytes:
         REJECTED.labels("source_too_large").inc()
@@ -74,7 +77,7 @@ async def _abuse_checks(
     if sum(depth.values()) >= s.queue_max_depth:
         REJECTED.labels("backpressure").inc()
         raise HTTPException(503, "Judge is at capacity, please retry shortly", headers={"Retry-After": "10"})
-    if await q.active_count(r, str(user.id)) >= s.max_concurrent_per_user:
+    if not await q.reserve(r, str(user.id), job_id, s.max_concurrent_per_user):
         REJECTED.labels("concurrency").inc()
         raise HTTPException(
             429, "You already have the maximum number of jobs running", headers={"Retry-After": "3"}
@@ -122,17 +125,21 @@ async def create_submission(
     if problem is None or (not problem.is_published and not user.is_admin):
         raise HTTPException(404, "Problem not found")
 
-    await _abuse_checks(r, request, user, body.kind, body.source)
+    sid = uuid.uuid4()
+    await _abuse_checks(r, request, user, body.kind, str(sid), body.source)
 
     digest = hashlib.sha256(f"{problem.id}\0{body.language}\0{body.kind}\0{body.source}".encode()).hexdigest()
     dup_key = f"sf:dup:{user.id}:{digest}"
-    prev = await r.get(dup_key)
-    if prev:
+    if not await r.set(dup_key, str(sid), nx=True, ex=s.duplicate_window_s):
+        await q.mark_inactive(r, str(user.id), str(sid))
         REJECTED.labels("duplicate").inc()
-        raise HTTPException(409, {"message": "Identical code was just submitted", "submission_id": prev})
+        raise HTTPException(
+            409, {"message": "Identical code was just submitted", "submission_id": await r.get(dup_key)}
+        )
 
     tests = [t for t in problem.tests if t.is_sample] if body.kind == "run" else problem.tests
     sub = Submission(
+        id=sid,
         user_id=user.id,
         problem_id=problem.id,
         kind=body.kind,
@@ -143,9 +150,16 @@ async def create_submission(
         total=len(tests),
     )
     db.add(sub)
-    await db.commit()
-    await r.set(dup_key, str(sub.id), ex=s.duplicate_window_s)
-    await q.mark_active(r, str(user.id), str(sub.id))
+    user_id = user.id
+    try:
+        await db.commit()
+    except DBAPIError as exc:
+        await db.rollback()
+        await q.mark_inactive(r, str(user_id), str(sid))
+        await r.delete(dup_key)
+        if isinstance(exc, IntegrityError):  # same idempotency key, sent in parallel
+            raise HTTPException(409, "This submission is already being processed") from exc
+        raise
     await q.enqueue(r, q.Job(job_id=str(sub.id), kind="submission", user_id=str(user.id)))
     await ev.publish(r, str(sub.id), {"type": "queued", "seq": 0})
     SUBMISSIONS_CREATED.labels(body.kind, body.language).inc()
@@ -225,14 +239,18 @@ async def submission_events(
     final = None
     if sub.status in ("done", "failed"):
         final = {"type": "snapshot", "submission": json.loads(to_out(sub, user).model_dump_json())}
-    return EventSourceResponse(_stream(r, request, str(sid), final), ping=15)
+    return EventSourceResponse(_stream(r, request, str(user.id), str(sid), final), ping=15)
 
 
 async def _stream(
-    r: Redis, request: Request, job_id: str, final: dict[str, Any] | None
+    r: Redis, request: Request, user_id: str, job_id: str, final: dict[str, Any] | None
 ) -> AsyncIterator[dict[str, str]]:
     if final is not None:
         yield {"event": "message", "data": json.dumps(final)}
+        return
+    # Every stream holds a Redis connection, so cap them per user; the client retries with backoff.
+    owner, slot = f"sse:{user_id}", uuid.uuid4().hex
+    if not await q.reserve(r, owner, slot, SSE_MAX_PER_USER):
         return
     pubsub = r.pubsub()
     await pubsub.subscribe(ev.channel(job_id))  # subscribe BEFORE replaying history: no gap
@@ -261,6 +279,7 @@ async def _stream(
             if data.get("type") in ("done", "error"):
                 return
     finally:
+        await q.mark_inactive(r, owner, slot)
         await pubsub.unsubscribe()
         await pubsub.aclose()
 
@@ -270,8 +289,8 @@ async def _stream(
 async def create_playground(body: PlaygroundIn, request: Request, r: RedisDep, user: CurrentUser) -> JobOut:
     if not is_supported(body.language):
         raise HTTPException(422, "Unsupported language")
-    await _abuse_checks(r, request, user, "run", body.source, body.stdin)
     job_id = str(uuid.uuid4())
+    await _abuse_checks(r, request, user, "run", job_id, body.source, body.stdin)
     key = f"sf:pg:{job_id}"
     await r.hset(
         key,
@@ -284,7 +303,6 @@ async def create_playground(body: PlaygroundIn, request: Request, r: RedisDep, u
         },
     )
     await r.expire(key, PLAYGROUND_TTL_S)
-    await q.mark_active(r, str(user.id), job_id)
     await q.enqueue(r, q.Job(job_id=job_id, kind="playground", user_id=str(user.id)))
     await ev.publish(r, job_id, {"type": "queued", "seq": 0})
     SUBMISSIONS_CREATED.labels("playground", body.language).inc()
@@ -311,4 +329,4 @@ async def playground_events(
 ) -> EventSourceResponse:
     await enforce(r, f"sse:{user.id}", get_settings().sse_rate_per_min, what="live-update connections")
     await _pg_owned(r, job_id, user)
-    return EventSourceResponse(_stream(r, request, str(job_id), None), ping=15)
+    return EventSourceResponse(_stream(r, request, str(user.id), str(job_id), None), ping=15)

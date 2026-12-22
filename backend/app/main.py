@@ -6,19 +6,29 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 import structlog
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.api import admin, auth, community, problems, submissions
+from app.api.deps import token_from
 from app.core.config import get_settings
 from app.core.db import engine
 from app.core.logging import configure_logging
 from app.core.metrics import HTTP_LATENCY, HTTP_REQUESTS, QUEUE_DEPTH
 from app.core.redis import get_redis
-from app.core.security import ACCESS_COOKIE, CSRF_COOKIE, CSRF_HEADER, REFRESH_COOKIE, csrf_matches
+from app.core.security import (
+    ACCESS_COOKIE,
+    CSRF_COOKIE,
+    CSRF_HEADER,
+    REFRESH_COOKIE,
+    csrf_matches,
+    decode_access_token,
+)
 from app.services import queue as q
 
 log = structlog.get_logger("api")
@@ -55,6 +65,22 @@ def create_app() -> FastAPI:
         openapi_url=None if s.is_prod else "/openapi.json",
     )
 
+    app.add_middleware(BodyLimit)
+
+    # Text no database or encoder can hold (NUL bytes, lone surrogates) and out-of-range
+    # numbers are bad input, not server errors.
+    @app.exception_handler(UnicodeEncodeError)
+    async def bad_text(_: Request, __: UnicodeEncodeError) -> Response:
+        return JSONResponse({"detail": "Invalid characters in input"}, status_code=422)
+
+    @app.exception_handler(DBAPIError)
+    async def bad_value(_: Request, exc: DBAPIError) -> Response:
+        if str(getattr(exc.orig, "sqlstate", None) or "").startswith(
+            "22"
+        ):  # SQLSTATE class 22: data exception
+            return JSONResponse({"detail": "Invalid value in input"}, status_code=422)
+        raise exc
+
     @app.middleware("http")
     async def csrf_and_headers(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
@@ -64,18 +90,6 @@ def create_app() -> FastAPI:
         start = time.perf_counter()
 
         if request.method in UNSAFE:
-            # Reject oversized bodies before parsing them (JSON bombs, huge sources).
-            limit = s.max_admin_body_bytes if request.url.path.startswith("/admin") else s.max_body_bytes
-            try:
-                declared = int(request.headers.get("content-length") or 0)
-            except ValueError:
-                declared = limit + 1
-            if declared > limit:
-                return JSONResponse(
-                    {"detail": "Request body too large"},
-                    status_code=413,
-                    headers={**API_SECURITY_HEADERS, "X-Request-ID": rid},
-                )
             origin = request.headers.get("origin")
             if origin and origin != s.frontend_origin:
                 return _deny("Cross-origin request blocked", rid)
@@ -151,6 +165,34 @@ def create_app() -> FastAPI:
         return await q.queue_depth(get_redis())
 
     return app
+
+
+class BodyLimit:
+    """Caps the bytes actually received, so chunked bodies can't dodge the limit."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] not in UNSAFE:
+            return await self.app(scope, receive, send)
+        s = get_settings()
+        limit = s.max_body_bytes
+        if scope["path"].startswith("/admin"):  # large test data, but only from a signed admin token
+            claims = decode_access_token(token_from(Request(scope)) or "")
+            if claims and claims.get("role") == "admin":
+                limit = s.max_admin_body_bytes
+        seen = 0
+
+        async def capped() -> Message:
+            nonlocal seen
+            msg = await receive()
+            seen += len(msg.get("body", b""))
+            if seen > limit:
+                raise HTTPException(413, "Request body too large")
+            return msg
+
+        await self.app(scope, capped, send)
 
 
 def _deny(msg: str, rid: str) -> Response:

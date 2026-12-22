@@ -19,7 +19,10 @@ router = APIRouter(tags=["community"])
 
 @router.get("/leaderboard", response_model=list[LeaderboardRow])
 async def leaderboard(
-    r: RedisDep, db: DB, limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0)
+    r: RedisDep,
+    db: DB,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0, le=1_000_000),
 ) -> list[LeaderboardRow]:
     rows = await lb.top(r, limit, offset)
     if not rows and offset == 0 and not await r.exists(lb.ZKEY):

@@ -9,14 +9,16 @@ import asyncio
 import random
 import sys
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
 from app.core.db import sessionmaker
+from app.core.redis import get_redis
 from app.core.security import hash_password
 from app.models import Problem, TestCaseModel, User
-from seed.problems import PROBLEMS, Spec
+from app.services import leaderboard
+from seed.problems import PROBLEMS, RETIRED, Spec
 
 
 def build_tests(spec: Spec) -> list[TestCaseModel]:
@@ -53,6 +55,9 @@ async def seed() -> None:
         else:
             print("SF_ADMIN_PASSWORD not set: skipping admin user", file=sys.stderr)
 
+        # Submissions go with them (ON DELETE CASCADE).
+        retired = await db.execute(delete(Problem).where(Problem.slug.in_(RETIRED)))
+
         for spec in PROBLEMS:
             p = await db.scalar(
                 select(Problem).options(selectinload(Problem.tests)).where(Problem.slug == spec.slug)
@@ -75,6 +80,9 @@ async def seed() -> None:
             p.tests = build_tests(spec)
             print(f"  {spec.slug:<40} {len(p.tests):>3} tests")
         await db.commit()
+        if retired.rowcount:
+            await leaderboard.rebuild(db, get_redis())
+            print(f"removed {retired.rowcount} retired problems")
     print(f"seeded {len(PROBLEMS)} problems")
 
 

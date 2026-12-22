@@ -87,7 +87,7 @@ def new_csrf_token() -> str:
 
 
 def csrf_matches(cookie: str | None, header: str | None) -> bool:
-    return bool(cookie and header) and hmac.compare_digest(cookie or "", header or "")
+    return bool(cookie and header) and hmac.compare_digest((cookie or "").encode(), (header or "").encode())
 
 
 def set_auth_cookies(resp: Response, access: str, refresh: str) -> None:

@@ -16,7 +16,7 @@ from sfsandbox import CheckerSpec, DockerRunner, Judge, TestCase
 
 HARNESS = """
 import sys, heapq, random
-from collections import Counter, OrderedDict, deque
+from collections import Counter, deque
 def ints(s): return list(map(int, s.split()))
 def arr(xs): return " ".join(map(str, xs))
 {src}

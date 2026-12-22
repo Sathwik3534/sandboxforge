@@ -52,7 +52,9 @@ services:
       - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
     depends_on: [api, frontend]
-  api:      { ports: !reset [] }        # only reachable through Caddy
+  api:
+    ports: !reset []                    # only reachable through Caddy...
+    environment: { FORWARDED_ALLOW_IPS: "*" }  # ...so its X-Forwarded-For can be trusted
   frontend: { ports: !reset [] }
   worker:   { deploy: { replicas: 0 } } # workers live on worker hosts
 volumes: { caddy_data: {} }

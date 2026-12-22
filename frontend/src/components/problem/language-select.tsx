@@ -18,7 +18,7 @@ export function LanguageSelect({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         data-testid="language-select"
-        className="h-8 appearance-none rounded-md border border-border bg-surface pl-3 pr-8 text-[13px] text-fg outline-none transition-colors hover:border-border-strong focus-visible:border-accent"
+        className="h-8 appearance-none max-sm:w-28 rounded-md border border-border bg-surface pl-3 pr-8 text-[13px] text-fg outline-none transition-colors hover:border-border-strong focus-visible:border-accent"
       >
         {languages.map((l) => (
           <option key={l.key} value={l.key} className="bg-bg-elevated">

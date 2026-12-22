@@ -1,27 +1,32 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, JetBrains_Mono } from "next/font/google";
+import { JetBrains_Mono, Michroma } from "next/font/google";
 import { headers } from "next/headers";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { Navbar } from "@/components/layout/navbar";
-import { Background } from "@/components/layout/background";
 
-// UI font: preloaded, "optional" so a late font never swaps in and rewraps the hero (CLS);
-// next/font's size-adjusted fallback is used for that page view instead.
-const sans = Geist({ subsets: ["latin"], variable: "--font-geist-sans", display: "optional" });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
+// System monospace shares JetBrains Mono's 0.6em advance, so the swap does not rewrap text (CLS)
+const mono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains",
+  display: "swap",
+  adjustFontFallback: false,
+  fallback: ["Consolas", "Courier New", "monospace"],
+});
+
+const display = Michroma({ weight: "400", subsets: ["latin"], variable: "--font-michroma", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "SandboxForge — run untrusted code, beautifully", template: "%s · SandboxForge" },
+  title: { default: "SandboxForge // hostile until proven correct", template: "%s · SandboxForge" },
   description:
-    "An online judge with a hardened container sandbox, queue-based scaling and live verdicts. Solve problems in Python, C++, Java and JavaScript.",
+    "Your code, sealed in a container with no network, no privileges and a hard clock. It survives every hidden test or it dies on record.",
   icons: { icon: "/icon.svg" },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#06060a" },
-    { media: "(prefers-color-scheme: light)", color: "#fbfbfd" },
+    { media: "(prefers-color-scheme: dark)", color: "#03060c" },
+    { media: "(prefers-color-scheme: light)", color: "#dde6ec" },
   ],
 };
 
@@ -31,7 +36,7 @@ const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('sf-theme');if(
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${mono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${mono.variable} ${display.variable}`}>
       <head>
         {/* browsers hide nonce attributes from the DOM, hence suppressHydrationWarning */}
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
@@ -39,12 +44,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <a
           href="#main"
-          className="sr-only z-[100] rounded-md bg-bg-elevated px-3 py-2 focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
+          className="bg-bg-elevated sr-only z-[100] rounded-md px-3 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-4"
         >
           Skip to content
         </a>
         <Providers>
-          <Background />
           <Navbar />
           <main id="main" className="relative z-10 pt-[var(--nav-h)]">
             {children}
