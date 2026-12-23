@@ -34,3 +34,4 @@ Thumbs.db
 # Screenshots: commit only the web-sized JPEGs
 docs/img/*.png
 docs/img/linkedin/
+.claude/
